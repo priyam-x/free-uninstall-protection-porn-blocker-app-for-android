@@ -1,0 +1,14 @@
+.gradle/
+build/
+app/build/
+local.properties
+
+.superpowers/
+.kotlin/
+
+# Release signing key and its passwords: never commit (public repo).
+signing/
+*.jks
+*.keystore
+keystore.properties
+.env

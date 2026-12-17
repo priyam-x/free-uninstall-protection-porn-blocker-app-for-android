@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour logo for notifications: the shield with "PX" cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M12,2.4L19.8,5.2V11.6C19.8,16.4 16.6,19.8 12,21.6C7.4,19.8 4.2,16.4 4.2,11.6V5.2Z M10.48 10.84Q10.48 10.28 10.27 10.05Q10.06 9.83 9.53 9.83H9.26V11.92H9.55Q10.04 11.92 10.26 11.68Q10.48 11.43 10.48 10.84ZM9.26 12.31V13.81L10.04 13.9V14.16H7.59V13.9L8.14 13.81V9.79L7.54 9.7V9.44H9.62Q10.62 9.44 11.12 9.78Q11.61 10.11 11.61 10.83Q11.61 12.31 9.89 12.31Z M12.54 13.81 13.13 13.9V14.16H11.52V13.9L12.04 13.81L13.55 11.88L12.2 9.79L11.67 9.7V9.44H13.97V9.7L13.37 9.79L14.19 11.06L15.19 9.79L14.61 9.7V9.44H16.22V9.7L15.7 9.79L14.42 11.42L15.96 13.81L16.5 13.9V14.16H14.2V13.9L14.8 13.81L13.78 12.23Z" />
+</vector>

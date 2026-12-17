@@ -1,0 +1,58 @@
+# Ideas list (build only when he says go)
+
+## Built in 2.1 (12 Dec 2026)
+1. New logo: orange and black, uses P or PX. He chose B4 (two-tone orange shield, black PX): 'Priyamx gives protection'.
+2. One "Reset" button: everything off, timer 0, blocklist empty, owner mode removed;
+   works during a lock. Temporary, only while testing; removed later.
+3. Countdown on the Sorry page (time left in the lock).
+4. Blocklist: a delete option for items already in the list, with a 24-hour cooldown
+   (so a moment of temptation can't remove a block).
+
+5. Idea (to confirm): 3 protection levels: Normal, Hard, Extreme (Extreme = owner mode).
+
+6. Settings layout: PROTECTION (Owner mode, with Remove inside it: S1), APP (Version +
+   What's new list, Uninstall), DEVELOPER (Reset, Test info; hidden before Play). Guide only in
+   the top bar (S2). Test info moves into Developer.
+7. One lock type only: choose 24 hours / 30 days / 90 days / 365 days (no custom timer).
+   It ends by itself; people renew. Any change that weakens it (turn off a switch, delete
+   from the blocklist, maybe turn off the lock) waits 24 hours: the temptation killer.
+   (Details being confirmed.)
+
+## Built in 2.2 (14 Dec 2026)
+- Bug: the app picker keeps coming back: after ticking boxes it asks again and again. Fix: a new
+  picker with a search box at the top, tick apps, one Done, each app once.
+- Remove the "Block apps" row from "Content blocking" on the Blocking tab: apps already have
+  their own place (Blocklist > Apps).
+- Bug: long-pressing ANY app on the home screen gets covered (can't open App info, uninstall or
+  install other apps). Cause: `dangerScreen`'s launcher rule (the home screen always shows our
+  icon's name, so any long-press menu with "uninstall"/"app info" matches). Fix: drop the launcher
+  rule; the uninstall lock (device admin) already refuses uninstalling Priyamx Blocker, and its
+  App info page in Settings stays covered. Only Priyamx Blocker is protected, never other apps.
+- Bug: a blocked word typed in a search box only triggers once (on typing). The word stays in the
+  box; coming back from Recents fires no text-change event, so Search then works. Fix: on a
+  word hit, clear the box (ACTION_SET_TEXT "") before covering; and on every window event, check
+  all editable boxes on screen (not only TYPE_VIEW_TEXT_CHANGED / known URL bars).
+- After the friend's PIN turns the lock off: no "Uninstall" popup. Just end the lock
+  (Ending.end, keeps owner mode and the uninstall lock) and say "The lock is off". The app stays.
+- Remove the "Your blocklist" box (Extra sites / words / apps) from the Blocking tab's setup page:
+  the Blocklist tab already has it.
+- First-open setup screen: asks every permission one by one (VPN, uninstall lock, battery,
+  notifications, usage access, display over apps, Screen guard) before the app can be used.
+- (He chose A) Protect the app's permission pages even with no lock; removal only through the
+  app's own Uninstall button.
+
+## Waiting
+- Feedback button in Settings (subjects, opens email): needs his support email address.
+
+## Later (after the core works and is tested on other phones)
+- 3 protection levels: Normal, Hard, Extreme.
+- Unlock code from support, after the person explains why.
+- Block Shorts and Reels.
+- Final cleanup before Google Play: turn off the test reset, remove the Reset button.
+
+## Business plan (future, not to build now)
+- Price as low as possible for young people who can't pay.
+- No direct earning from the app: find other ways to make money.
+
+## Dropped
+- Allow list (he does not need it).
