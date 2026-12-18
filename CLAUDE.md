@@ -115,7 +115,7 @@ updates and no codes: he keeps a private copy.
 WhatsApp Status, each chosen (`LockState.socials`, keys yt/ig/fb/wa, file `socials=`; only added during
 a lock). GuardAccessibility: view ids, activity class (state change), a selected tab named
 Shorts/Reels, or the URL in an address bar -> BACK + Sorry screen (no HOME: the rest of the app works).
-Ids must be specific: broad prefixes matched the YouTube home shelf / Instagram tab bar. Untested on a phone.
+Ids must be specific: broad prefixes matched the YouTube home shelf / Instagram tab bar. Tested on his phone 18 Dec: all work.
 
 **Updates, not new apps (his request):** every build he gets must be an update: same app ID
 `app.priyamx.blocker` (since 2.0), same key in `signing/`, and a higher `versionCode` each time. An update

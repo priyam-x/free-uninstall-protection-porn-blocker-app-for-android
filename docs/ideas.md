@@ -48,7 +48,7 @@
 ## Built in 2.4 (18 Dec 2026)
 - Socials section: block YouTube Shorts, Instagram Reels, Facebook Reels, WhatsApp Status
   (user picks each; only that screen, the rest of the app works; also in browsers).
-  NOT tested on a phone yet. Apps change often: check after each YouTube/Instagram update.
+  Phone test 18 Dec: ALL 4 blocked, normal videos/feed/chats still work. Recheck after app updates.
 
 ## Phone test 18 Dec 2026 (2.3): ALL work
 - Unlock code, Feedback, setup checklist, app picker + search, words erased,
