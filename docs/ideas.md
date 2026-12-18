@@ -45,6 +45,10 @@
 - Feedback button in Settings (subjects, opens email).
 - Unlock code from support (ends the lock right away). Tested on his phone 18 Dec: works.
 
+## Phone test 18 Dec 2026 (2.3): ALL work
+- Unlock code, Feedback, setup checklist, app picker + search, words erased,
+  home screen not covered / other apps can be uninstalled.
+
 ## Waiting
 - Donation "Buy me a coffee" at the very bottom of Settings: UPI, Rs 1 ready to send.
   Open questions: fixed Rs 1 or amount choices (1/10/50/own)? His UPI ID (will be public)?
