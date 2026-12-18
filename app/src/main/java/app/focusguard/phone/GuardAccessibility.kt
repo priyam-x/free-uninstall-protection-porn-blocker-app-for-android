@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import app.focusguard.phone.core.LockState
 import app.focusguard.phone.core.Protect
 import app.focusguard.phone.core.Screen
+import app.focusguard.phone.core.Socials
 import app.focusguard.phone.core.Words
 import app.focusguard.phone.core.dangerScreen
 
@@ -95,6 +96,16 @@ class GuardAccessibility : AccessibilityService() {
         // Blocked apps: only the ones on the list, only when they are on screen.
         if (pkg in s.apps && Ui.appRules(this).canBlock(pkg)) { cover(false, null); return }
 
+        // Shorts, Reels, Status (2.4): only that screen; going back keeps the rest of the app.
+        val chosen = Socials.parse(s.socials)
+        if (chosen.isNotEmpty()) {
+            val cls = if (evPkg == pkg && e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) e.className?.toString() else null
+            val ids = ArrayList<String>(); val selected = ArrayList<String>(); val bars = ArrayList<String>()
+            scan(root, ids, selected, bars)
+            val hit = Socials.onScreen(pkg, cls, ids, selected, chosen) ?: bars.firstNotNullOfOrNull { Socials.inUrl(it, chosen) }
+            if (hit != null) { coverSocial(hit.label); return }
+        }
+
         // Typing in a search box of the app on screen.
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED && evPkg == pkg && !e.isPassword) {
             val hit = Words.find(e.text?.joinToString(" "), words)
@@ -126,6 +137,32 @@ class GuardAccessibility : AccessibilityService() {
             for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
         }
         return out
+    }
+
+    /** View ids, selected tabs' names, and address bar texts (at most 400 nodes). */
+    private fun scan(root: AccessibilityNodeInfo, ids: MutableList<String>, selected: MutableList<String>, bars: MutableList<String>) {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var seen = 0
+        while (queue.isNotEmpty() && seen < 400) {
+            val n = queue.removeFirst(); seen++
+            val id = n.viewIdResourceName?.substringAfter(":id/")
+            if (id != null) ids.add(id)
+            if (n.isSelected) { n.contentDescription?.let { selected.add(it.toString()) }; n.text?.let { selected.add(it.toString()) } }
+            if (n.text != null && id != null && id in URL_BARS) bars.add(n.text.toString())
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+    }
+
+    /** Back out of the short videos / status (the app stays open), then the "Sorry" screen. */
+    private fun coverSocial(label: String) {
+        lastCover = System.currentTimeMillis()
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        try {
+            startActivity(Intent(this, BlockedActivity::class.java)
+                .putExtra(BlockedActivity.EXTRA_SOCIAL, label)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        } catch (ex: Exception) { }
     }
 
     /** Erases the blocked word: empties every box on screen that holds one. */

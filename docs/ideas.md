@@ -45,6 +45,11 @@
 - Feedback button in Settings (subjects, opens email).
 - Unlock code from support (ends the lock right away). Tested on his phone 18 Dec: works.
 
+## Built in 2.4 (18 Dec 2026)
+- Socials section: block YouTube Shorts, Instagram Reels, Facebook Reels, WhatsApp Status
+  (user picks each; only that screen, the rest of the app works; also in browsers).
+  NOT tested on a phone yet. Apps change often: check after each YouTube/Instagram update.
+
 ## Phone test 18 Dec 2026 (2.3): ALL work
 - Unlock code, Feedback, setup checklist, app picker + search, words erased,
   home screen not covered / other apps can be uninstalled.
@@ -56,7 +61,6 @@
 
 ## Later (after the core works and is tested on other phones)
 - 3 protection levels: Normal, Hard, Extreme.
-- Block Shorts and Reels.
 - Final cleanup before Google Play: turn off the test reset, remove the Reset button.
   Also remove or replace the UPI donation button (Play's payment rule: Play Billing only).
 

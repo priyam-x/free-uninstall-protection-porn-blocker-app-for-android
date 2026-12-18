@@ -16,6 +16,7 @@ object StateText {
         append("words=").append(s.words.joinToString(",")).append('\n')
         append("pin=").append(s.pinHash).append('\n')
         append("removals=").append(s.removals.joinToString(";") { "${it.kind}|${it.key}|${it.readyUtc}" }).append('\n')
+        append("socials=").append(s.socials.joinToString(",")).append('\n')
         append("end=1\n")
     }
 
@@ -50,6 +51,8 @@ object StateText {
             if (p.size != 3 || p[0].length != 1 || p[0][0] !in "swa") null
             else p[2].toLongOrNull()?.let { Removal(p[0][0], p[1], it) }
         }
-        return LockState(unlock, level, delay, pending, sites, apps, started, words, pin, removals)
+        // socials came in 2.4.
+        val socials = Socials.parse((m["socials"] ?: "").split(',').map { it.trim() }).map { it.key }
+        return LockState(unlock, level, delay, pending, sites, apps, started, words, pin, removals, socials)
     }
 }

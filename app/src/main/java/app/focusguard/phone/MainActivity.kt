@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private var pickedApps = ArrayList<String>()
     private val pendingSites = ArrayList<String>()
     private val pendingWords = ArrayList<String>()
+    private val pendingSocials = ArrayList<String>()
     private var busy = false
     private var askedAdminThisOpen = false
     private var vpnDenied = false
@@ -332,6 +333,9 @@ During a lock you can only make it stronger: more time, Strict, more sites, word
 
     private val WHATS_NEW = """What's new
 
+2.4
+- New Socials section: block YouTube Shorts, Instagram Reels, Facebook Reels and WhatsApp Status. Only that part is blocked; the rest of the app works. Also in browsers.
+
 2.3
 - Feedback in Settings > App: pick a subject, your email app opens.
 - Unlock code from support: during a lock, send your request code and reason by email. The code from support ends the lock.
@@ -462,6 +466,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             strict = st
         }
 
+        socialsSection(null)
+
         var pin1: EditText? = null
         var pin2: EditText? = null
         section("Friend PIN (optional)") {
@@ -484,14 +490,14 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             var lock: LockState = Lock.newDateLock(store.screenNow(), minutes!!(), level, pendingSites, pickedApps) ?: return@button
             val warn = "You will NOT be able to remove Priyamx Blocker, pause it or shorten the lock before ${Ui.date(lock.unlockUtc)}.\n\n" +
                 "Removing something from your blocklist will take 24 hours.\n\nStart the lock?"
-            lock = lock.copy(words = pendingWords.toList(), pinHash = pinHash)
+            lock = lock.copy(words = pendingWords.toList(), pinHash = pinHash, socials = pendingSocials.toList())
             AlertDialog.Builder(this)
                 .setTitle("Are you sure?")
                 .setMessage(warn)
                 .setPositiveButton("Start lock") { _, _ ->
                     store.saveLock(lock)
                     Owner.sync(this, true)
-                    pickedApps.clear(); pendingSites.clear(); pendingWords.clear()
+                    pickedApps.clear(); pendingSites.clear(); pendingWords.clear(); pendingSocials.clear()
                     render()
                     startFilter()
                 }
@@ -524,6 +530,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             row("Block adult words", "In address bars and search boxes" + if (s.words.isEmpty()) "" else " + ${s.words.size} of yours", a11y,
                 "Words are checked in a browser's address bar and in what you type. Needs the Screen guard switch.") { turnOnA11y() }
         }
+
+        socialsSection(s)
 
         section("Protection") {
             row("Battery", if (batteryOk()) "Not limited" else "Limited - tap to fix", batteryOk(),
@@ -573,6 +581,35 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             button("Add time") {
                 val mins = more()
                 applyChange(if (dated) Change(addMinutes = mins) else Change(delayMinutes = mins))
+            }
+        }
+    }
+
+    /**
+     * Shorts, Reels, Status (2.4). Before a lock: free on/off. During a lock: can only be
+     * turned on, like the other switches. Needs the Screen guard.
+     */
+    private fun socialsSection(s: LockState?) {
+        section("Socials") {
+            note("Blocks only that part. The rest of the app (videos, chats, posts) still works. Also in browsers. Needs the Screen guard.")
+            for (so in app.focusguard.phone.core.Social.values()) {
+                val on = so.key in (s?.socials ?: pendingSocials)
+                if (s == null) {
+                    // A free switch: no redraw, so the chosen lock time and PIN stay.
+                    divider()
+                    root.addView(Switch(this).apply {
+                        text = "Block " + so.label; textSize = 17f; setTextColor(Theme.TEXT); isChecked = on
+                        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+                        thumbTintList = ColorStateList(states, intArrayOf(Theme.ORANGE, Color.rgb(120, 120, 120)))
+                        trackTintList = ColorStateList(states, intArrayOf(Color.rgb(120, 60, 0), Color.rgb(60, 60, 60)))
+                        setPadding(0, px(6), 0, px(6))
+                        setOnCheckedChangeListener { _, c -> pendingSocials.remove(so.key); if (c) pendingSocials.add(so.key) }
+                    }, LinearLayout.LayoutParams(MATCH, WRAP))
+                } else row("Block " + so.label, if (on) "On" else "Off - tap to turn on", on, null) {
+                    AlertDialog.Builder(this).setMessage("Block ${so.label}? You can't turn it off during the lock.")
+                        .setPositiveButton("Block") { _, _ -> applyChange(Change(addSocials = listOf(so.key))) }
+                        .setNegativeButton("Cancel", null).show()
+                }
             }
         }
     }
@@ -758,7 +795,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
                     .setMessage("The lock ends now, the blocklist is emptied, every switch goes off and owner mode is removed. The app becomes like new.")
                     .setPositiveButton("Reset") { _, _ ->
                         Ending.resetAll(this)
-                        pickedApps.clear(); pendingSites.clear(); pendingWords.clear()
+                        pickedApps.clear(); pendingSites.clear(); pendingWords.clear(); pendingSocials.clear()
                         tab = 0; render()
                         say("Done. Everything is reset.")
                     }

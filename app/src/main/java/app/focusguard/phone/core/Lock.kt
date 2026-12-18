@@ -25,6 +25,8 @@ data class LockState(
     val pinHash: String = "",
     /** Blocklist items waiting 24 hours to be removed (2.1). */
     val removals: List<Removal> = emptyList(),
+    /** Short videos / status to block (2.4): Social keys. Only added during a lock. */
+    val socials: List<String> = emptyList(),
 )
 
 /** kind: 's' site, 'w' word, 'a' app. The item stays blocked until [readyUtc]. */
@@ -38,6 +40,7 @@ data class Change(
     val addApps: List<String> = emptyList(),
     val delayMinutes: Int = 0,
     val addWords: List<String> = emptyList(),
+    val addSocials: List<String> = emptyList(),
 )
 
 class LockResult(val state: LockState, val messages: List<String>)
@@ -116,6 +119,11 @@ object Lock {
         if (newWords.isNotEmpty()) {
             st = st.copy(words = st.words + newWords)
             msg.add("Now also blocking the words: ${newWords.joinToString(", ")}.")
+        }
+        val newSocials = Socials.parse(c.addSocials).map { it.key }.filter { it !in st.socials }.distinct()
+        if (newSocials.isNotEmpty()) {
+            st = st.copy(socials = st.socials + newSocials)
+            msg.add("Now also blocking " + newSocials.mapNotNull { Social.byKey(it)?.label }.joinToString(", ") + ".")
         }
         if (st.delayMinutes > 0) {
             val m = minOf(c.delayMinutes, MAX_MINUTES)
