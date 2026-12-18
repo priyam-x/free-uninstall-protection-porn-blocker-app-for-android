@@ -43,14 +43,18 @@
 
 ## Built in 2.3 (18 Dec 2026)
 - Feedback button in Settings (subjects, opens email).
-- Unlock code from support (ends the lock right away).
+- Unlock code from support (ends the lock right away). Tested on his phone 18 Dec: works.
 
 ## Waiting
+- Donation "Buy me a coffee" at the very bottom of Settings: UPI, Rs 1 ready to send.
+  Open questions: fixed Rs 1 or amount choices (1/10/50/own)? His UPI ID (will be public)?
+  He will answer later.
 
 ## Later (after the core works and is tested on other phones)
 - 3 protection levels: Normal, Hard, Extreme.
 - Block Shorts and Reels.
 - Final cleanup before Google Play: turn off the test reset, remove the Reset button.
+  Also remove or replace the UPI donation button (Play's payment rule: Play Billing only).
 
 ## Business plan (future, not to build now)
 - Price as low as possible for young people who can't pay.
