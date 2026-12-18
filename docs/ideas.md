@@ -41,12 +41,14 @@
 - (He chose A) Protect the app's permission pages even with no lock; removal only through the
   app's own Uninstall button.
 
+## Built in 2.3 (18 Dec 2026)
+- Feedback button in Settings (subjects, opens email).
+- Unlock code from support (ends the lock right away).
+
 ## Waiting
-- Feedback button in Settings (subjects, opens email): needs his support email address.
 
 ## Later (after the core works and is tested on other phones)
 - 3 protection levels: Normal, Hard, Extreme.
-- Unlock code from support, after the person explains why.
 - Block Shorts and Reels.
 - Final cleanup before Google Play: turn off the test reset, remove the Reset button.
 

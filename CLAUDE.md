@@ -103,6 +103,14 @@ and erased (ACTION_SET_TEXT "") before the cover. New app picker (search, one Do
 time). Friend PIN / date end: lock ends (`Ending.end`), no uninstall popup. Removed the blocklist
 box and the "Block apps" row from the Blocking tab.
 
+2.3 (versionCode 12): Feedback (Settings > App: subject list, opens email to the support
+address in `MainActivity.SUPPORT_EMAIL`). Unlock code from support (`core/UnlockCode`, his
+choice: ends the lock right away): random request code "123-456" kept in prefs until used;
+answer = HMAC-SHA256(secret, "unlock:123456"), first 4 bytes mod 1e6. 5 wrong: 1-hour wait.
+Secret in `signing/unlock.properties` (NOT in git) -> `BuildConfig.UNLOCK_SECRET`; his private
+code maker page is `signing/code-maker.html` (same secret, WebCrypto). Lose `signing/` = no
+updates and no codes: he keeps a private copy.
+
 **Updates, not new apps (his request):** every build he gets must be an update: same app ID
 `app.priyamx.blocker` (since 2.0), same key in `signing/`, and a higher `versionCode` each time. An update
 keeps his lock and settings. 1 = first build, 2 = lock screens (sent as 1, re-sent as 2).

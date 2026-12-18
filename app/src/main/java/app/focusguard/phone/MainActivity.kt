@@ -332,6 +332,10 @@ During a lock you can only make it stronger: more time, Strict, more sites, word
 
     private val WHATS_NEW = """What's new
 
+2.3
+- Feedback in Settings > App: pick a subject, your email app opens.
+- Unlock code from support: during a lock, send your request code and reason by email. The code from support ends the lock.
+
 2.2
 - First setup: every permission asked in order, before the first lock.
 - The app's settings stay protected even without a lock. Remove it with Settings > App > Uninstall app.
@@ -408,6 +412,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         if (s != null) {
             if (s.delayMinutes <= 0) renderDateOff(s, store.screenNow()) else renderDelayOff(s, store.screenNow())
             if (s.pinHash.isNotEmpty()) button("Turn off early with friend's PIN", main = false) { friendOff() }
+            button("Unlock code from support", main = false) { supportUnlock() }
         }
         root = content
     }
@@ -737,6 +742,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         section("App") {
             val v = try { packageManager.getPackageInfo(packageName, 0).let { "${it.versionName} - ${it.longVersionCode}" } } catch (e: Exception) { "" }
             settingsRow("↻", "Version $v", "What's new") { say(WHATS_NEW) }
+            settingsRow("✉", "Feedback", "Report a bug, ask for a feature, get help") { feedback() }
             settingsRow("✗", "Uninstall app", if (s == null) null else "Locked") {
                 if (s != null) { say("Locked until ${Ui.date(s.unlockUtc)}."); return@settingsRow }
                 // Owner mode and the uninstall lock would refuse the uninstall: give them up first.
@@ -806,6 +812,79 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
                 }
             }
         }
+    }
+
+    /** Opens the email app to support, with the subject and text filled in. */
+    private fun emailSupport(subject: String, body: String) {
+        val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(SUPPORT_EMAIL))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        try { startActivity(i) } catch (e: Exception) { say("No email app found. Write to $SUPPORT_EMAIL") }
+    }
+
+    private fun versionText(): String =
+        try { packageManager.getPackageInfo(packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } } catch (e: Exception) { "" }
+
+    /** 2.3 Feedback: pick a subject, then the email app opens. */
+    private fun feedback() {
+        val subjects = arrayOf("Report a bug", "New feature idea", "Feedback / suggestion", "Help with my lock", "Other")
+        AlertDialog.Builder(this).setTitle("Choose a subject")
+            .setItems(subjects) { _, i ->
+                emailSupport("Priyamx Blocker - ${subjects[i]}",
+                    "Write here:\n\n\n---\nApp version ${versionText()}, Android ${Build.VERSION.RELEASE}")
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    /**
+     * 2.3 Unlock code from support (his choice: it ends the lock right away). The request code
+     * stays the same until it is used, so the email and the answer always match.
+     * 5 wrong codes: wait 1 hour (6 digits must not be guessable by trying).
+     */
+    private fun supportUnlock() {
+        val secret = BuildConfig.UNLOCK_SECRET
+        if (secret.isEmpty()) { say("Unlock codes are not available in this version."); return }
+        val prefs = getSharedPreferences("fg", MODE_PRIVATE)
+        val el = android.os.SystemClock.elapsedRealtime()
+        val until = prefs.getLong("codeWaitUntil", 0L)
+        if (until > el && until - el < 3_600_000L) { say("Too many wrong codes. Try again in ${(until - el) / 60_000 + 1} minutes."); return }
+        val req = prefs.getString("unlockReq", null) ?: app.focusguard.phone.core.UnlockCode.newRequest().also {
+            prefs.edit().putString("unlockReq", it).apply()
+        }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(8), px(20), 0) }
+        page.addView(TextView(this).apply {
+            text = "Your request code:"; textSize = 15f; setTextColor(Theme.MUTED)
+        })
+        page.addView(TextView(this).apply {
+            text = req; textSize = 30f; setTextColor(Theme.ORANGE); setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            setPadding(0, px(4), 0, px(8))
+        })
+        page.addView(TextView(this).apply {
+            text = "1. Tap \"Email support\" and write why you need to unlock.\n2. Support sends you an unlock code.\n3. Type it below. It ends the lock right away."
+            textSize = 15f; setTextColor(Theme.TEXT)
+        })
+        val box = input("Unlock code", number = true)
+        page.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(10) })
+        AlertDialog.Builder(this).setTitle("Unlock code from support").setView(page)
+            .setNeutralButton("Email support") { _, _ ->
+                emailSupport("Priyamx Blocker - Unlock request $req",
+                    "My request code: $req\n\nWhy I need to unlock:\n\n\n---\nApp version ${versionText()}")
+            }
+            .setPositiveButton("Unlock") { _, _ ->
+                if (app.focusguard.phone.core.UnlockCode.check(secret, req, box.text.toString())) {
+                    prefs.edit().remove("unlockReq").putInt("codeWrong", 0).apply()   // one code, one use
+                    removeNow()
+                } else {
+                    val wrong = prefs.getInt("codeWrong", 0) + 1
+                    val e = prefs.edit().putInt("codeWrong", if (wrong >= 5) 0 else wrong)
+                    if (wrong >= 5) e.putLong("codeWaitUntil", android.os.SystemClock.elapsedRealtime() + 3_600_000L)
+                    e.apply()
+                    say(if (wrong >= 5) "Wrong code. Wait 1 hour." else "Wrong code.")
+                }
+            }
+            .setNegativeButton("Cancel", null).show()
     }
 
     /** The friend types the PIN. 5 wrong tries: wait 1 hour. */
@@ -939,6 +1018,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
     }
 
     companion object {
+        private const val SUPPORT_EMAIL = "priyam.official.org@gmail.com"
         private const val REQ_VPN = 1
         private const val REQ_ADMIN = 2
     }
