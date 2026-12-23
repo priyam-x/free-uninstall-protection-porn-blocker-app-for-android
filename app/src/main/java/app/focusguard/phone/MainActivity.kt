@@ -35,6 +35,7 @@ import app.focusguard.phone.core.Domains
 import app.focusguard.phone.core.Level
 import app.focusguard.phone.core.Lock
 import app.focusguard.phone.core.LockState
+import app.focusguard.phone.core.Schedule
 import app.focusguard.phone.core.Texts
 import app.focusguard.phone.core.Words
 
@@ -467,6 +468,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         }
 
         socialsSection(null)
+        scheduleSection(null)
 
         var pin1: EditText? = null
         var pin2: EditText? = null
@@ -490,7 +492,12 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             var lock: LockState = Lock.newDateLock(store.screenNow(), minutes!!(), level, pendingSites, pickedApps) ?: return@button
             val warn = "You will NOT be able to remove Priyamx Blocker, pause it or shorten the lock before ${Ui.date(lock.unlockUtc)}.\n\n" +
                 "Removing something from your blocklist will take 24 hours.\n\nStart the lock?"
-            lock = lock.copy(words = pendingWords.toList(), pinHash = pinHash, socials = pendingSocials.toList())
+            val sch = Schedule.parseWindows(pendingSchedBox?.text?.toString() ?: "")
+            if (sch.invalid.isNotEmpty()) { say("These times can't be used: ${sch.invalid.joinToString(", ")}. Use 24-hour times like 17:00-19:00."); return@button }
+            val schSites = Domains.sitesFromText(pendingSchedSitesBox?.text?.toString() ?: "")
+            if (schSites.invalid.isNotEmpty()) { say("These are not sites I can block: ${schSites.invalid.joinToString(", ")}"); return@button }
+            lock = lock.copy(words = pendingWords.toList(), pinHash = pinHash, socials = pendingSocials.toList(),
+                schedules = sch.valid, scheduleSites = schSites.valid)
             AlertDialog.Builder(this)
                 .setTitle("Are you sure?")
                 .setMessage(warn)
@@ -532,6 +539,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         }
 
         socialsSection(s)
+        scheduleSection(s)
 
         section("Protection") {
             row("Battery", if (batteryOk()) "Not limited" else "Limited - tap to fix", batteryOk(),
@@ -609,6 +617,36 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
                     AlertDialog.Builder(this).setMessage("Block ${so.label}? You can't turn it off during the lock.")
                         .setPositiveButton("Block") { _, _ -> applyChange(Change(addSocials = listOf(so.key))) }
                         .setNegativeButton("Cancel", null).show()
+                }
+            }
+        }
+    }
+
+    // Scheduled blocking (2.5). Before a lock: two boxes, read by Start lock. During a lock: only add.
+    private var pendingSchedBox: EditText? = null
+    private var pendingSchedSitesBox: EditText? = null
+
+    private fun scheduleSection(s: LockState?) {
+        section("Schedule") {
+            note("Blocks YouTube (or the sites you add) only in these times, for example 17:00-19:00 (phone time). It works only while the lock is on.")
+            if (s == null) {
+                val a = input("17:00-19:00, 21:00-22:00")
+                val b = input("Sites, e.g. youtube.com (blank = YouTube)")
+                root.addView(a, LinearLayout.LayoutParams(MATCH, WRAP))
+                root.addView(b, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(6) })
+                pendingSchedBox = a; pendingSchedSitesBox = b
+            } else {
+                note(if (s.schedules.isEmpty()) "No times yet." else "Times now: " + s.schedules.joinToString(", ") + ".")
+                note("Sites now: " + Schedule.sitesOf(s).joinToString(", ") + (if (s.scheduleSites.isEmpty()) " (YouTube, the default)" else "") + ".")
+                button("Add a time or site") {
+                    val box = input("17:00-19:00 or youtube.com")
+                    ask("Add a time or site", box, "Add") {
+                        val text = box.text.toString()
+                        val w = Schedule.parseWindows(text)
+                        val d = Domains.sitesFromText(text)
+                        if (w.valid.isEmpty() && d.valid.isEmpty()) say("Nothing to add. Use times like 17:00-19:00 or sites like youtube.com.")
+                        else applyChange(Change(addSchedules = w.valid, addScheduleSites = d.valid))
+                    }
                 }
             }
         }

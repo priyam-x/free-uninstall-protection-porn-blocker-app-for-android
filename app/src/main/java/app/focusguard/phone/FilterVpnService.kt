@@ -23,6 +23,7 @@ import app.focusguard.phone.core.LockState
 import app.focusguard.phone.core.Packets
 import app.focusguard.phone.core.Protect
 import app.focusguard.phone.core.Resolvers
+import app.focusguard.phone.core.Schedule
 import app.focusguard.phone.core.UdpPacket
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -69,6 +70,9 @@ class FilterVpnService : VpnService() {
     private lateinit var store: Store
     @Volatile private var tun: ParcelFileDescriptor? = null
     @Volatile private var blocked = DomainSet()
+    /** Scheduled blocking (2.5): the windows, and the sites blocked inside them. */
+    @Volatile private var scheduleWindows: List<String> = emptyList()
+    @Volatile private var scheduleSet = DomainSet()
     @Volatile private var level = Level.STANDARD
     @Volatile private var apps: Set<String> = emptySet()
     @Volatile private var stopping = false
@@ -122,6 +126,8 @@ class FilterVpnService : VpnService() {
         set.addAll(s.sites)
         set.addAll(Domains.BYPASS_HOSTS)
         blocked = set
+        scheduleWindows = s.schedules
+        scheduleSet = DomainSet().also { it.addAll(Schedule.sitesOf(s)) }
         level = s.level
         apps = s.apps.toSet()
     }
@@ -170,13 +176,21 @@ class FilterVpnService : VpnService() {
         }
     }
 
+    /** True if this name is a scheduled site and a window is open now (phone time). Only during a lock. */
+    private fun scheduledNow(name: String): Boolean {
+        val windows = scheduleWindows
+        if (windows.isEmpty() || !scheduleSet.matches(name)) return false
+        val now = java.time.LocalTime.now()
+        return Schedule.activeAt(windows, now.hour * 60 + now.minute)
+    }
+
     private fun handle(buf: ByteArray, n: Int) {
         val p = Packets.parseUdp(buf, n) ?: return               // public DNS servers, TCP: dropped
         if (p.dstPort != 53) return
         if (!(p.dst.contentEquals(DNS4_BYTES) || p.dst.contentEquals(DNS6_BYTES))) return
         val q = Dns.parseQuery(p.payload) ?: return
         if (q.name == CANARY) { send(p, Dns.servfail(p.payload, q)); return }
-        if (blocked.matches(q.name)) { send(p, Dns.blockedReply(p.payload, q)); return }
+        if (blocked.matches(q.name) || scheduledNow(q.name)) { send(p, Dns.blockedReply(p.payload, q)); return }
         val lvl = level
         val queued = System.nanoTime()
         pool.execute {

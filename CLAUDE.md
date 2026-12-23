@@ -126,3 +126,12 @@ he says go. Then test, review, and give the work an honest score out of 10. No s
 one by one (they waste tokens). Ideas list: `docs/ideas.md`.
 Always discuss and confirm with him first. Never guess or assume what he wants: ask him
 questions (short, with A/B choices).
+
+2.5 (versionCode 14): scheduled blocking (`core/Schedule.kt`). A window "HH:MM-HH:MM" (phone time,
+may cross midnight) plus sites (default YouTube, youtube.com / youtu.be / youtube-nocookie.com).
+Works ONLY while the lock is on (his choice, 23 Dec 2026). The VPN checks the window on each
+lookup (`FilterVpnService.scheduledNow`), so no timer is needed. Added in the Blocking tab
+("Schedule" section): before a lock two boxes; during a lock only "Add a time or site". Up to 10
+windows. Add-only, like every other list. Lock file keys: `schedules=`, `schedulesites=` (old
+files have none and still load). Phone-clock time: a user who changes the clock can move a window.
+Note: `TestReset.ON` is still true, so installing 2.5 ends a running lock (his test setting).

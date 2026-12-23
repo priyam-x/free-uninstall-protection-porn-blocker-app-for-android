@@ -14,8 +14,8 @@ android {
         applicationId = "app.priyamx.blocker"
         minSdk = 29
         targetSdk = 35
-        versionCode = 13
-        versionName = "2.4"
+        versionCode = 14
+        versionName = "2.5"
         // 2.3: the support unlock-code secret. Like the signing key, it is NOT in git.
         val unlockProps = Properties().apply {
             val f = rootProject.file("signing/unlock.properties")

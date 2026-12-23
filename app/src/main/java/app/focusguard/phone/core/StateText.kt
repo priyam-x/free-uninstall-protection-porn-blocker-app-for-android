@@ -17,6 +17,8 @@ object StateText {
         append("pin=").append(s.pinHash).append('\n')
         append("removals=").append(s.removals.joinToString(";") { "${it.kind}|${it.key}|${it.readyUtc}" }).append('\n')
         append("socials=").append(s.socials.joinToString(",")).append('\n')
+        append("schedules=").append(s.schedules.joinToString(",")).append('\n')
+        append("schedulesites=").append(s.scheduleSites.joinToString(",")).append('\n')
         append("end=1\n")
     }
 
@@ -53,6 +55,10 @@ object StateText {
         }
         // socials came in 2.4.
         val socials = Socials.parse((m["socials"] ?: "").split(',').map { it.trim() }).map { it.key }
-        return LockState(unlock, level, delay, pending, sites, apps, started, words, pin, removals, socials)
+        // schedules came in 2.5. Older files have none; a broken window is dropped.
+        val schedules = (m["schedules"] ?: "").split(',').mapNotNull { Schedule.toWindow(it) }.distinct().take(Schedule.MAX_WINDOWS)
+        val scheduleSites = (m["schedulesites"] ?: "").split(',').map { it.trim() }.filter { Domains.isDomain(it) }.distinct()
+        return LockState(unlock, level, delay, pending, sites, apps, started, words, pin, removals, socials,
+            schedules = schedules, scheduleSites = scheduleSites)
     }
 }
