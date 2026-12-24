@@ -56,6 +56,8 @@
 
 ## Waiting
 - Next update (his request 24 Dec): remove the Reset button (Developer box).
+- Swipe left/right to go to the next tab (Blocking / Blocklist / Settings).
+- Move "Unlock code from support" off the lock card, into the Feedback section.
   Ask: also turn off TestReset.ON (updates end the lock) at the same time?
 - Donation "Buy me a coffee" at the very bottom of Settings: UPI, Rs 1 ready to send.
   Open questions: fixed Rs 1 or amount choices (1/10/50/own)? His UPI ID (will be public)?
