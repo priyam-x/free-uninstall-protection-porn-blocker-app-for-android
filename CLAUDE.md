@@ -153,5 +153,10 @@ Back. Strict = the Screen guard as before. `Levels.RULE` = AT_ONCE: `LevelDrop` 
 by internet time, then a reminder; no app can turn Accessibility on (device owner neither). A lowered
 level never ends the lock. "Strict" for the site filter (`Level.STRICT`) is now called "Stronger site
 filter" on screen. Never hide from or trick payment apps. Type-checked against Android 15 classes and
-146 JVM tests pass; no APK built (no SDK, no signing/), never run on a phone.
+146 JVM tests pass, never run on a phone.
+APK without Google's SDK (27 Dec): `linux-only/build.sh` (aapt2, dx, Kotlin from Gradle, android-all jars), then
+`linux-only/test.sh` opens the real screens in Robolectric (9 tests: setup, start a lock, both ways out, payment
+button, swipe, Feedback, Sorry screen). Signed with a NEW key, because signing/ wasn't found: it can't update the
+old app, and `UNLOCK_SECRET` is empty there. Never commit a key. Fixed by those tests: a swipe that starts on a
+switch now changes the tab.
 Plain-English guide for the owner: `BRAIN.md`. Keep it up to date with every change.

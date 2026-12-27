@@ -151,7 +151,7 @@ class MainActivity : Activity() {
     private var swipeY = 0f
     private var swipeOk = false
 
-    /** Swipe left or right for the next tab. Not from a text box or a switch: those use the finger themselves. */
+    /** Swipe left or right for the next tab. Not from a text box: it uses the finger itself. A switch gets a cancel, so it stays as it was. */
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -182,7 +182,7 @@ class MainActivity : Activity() {
         // getGlobalVisibleRect counts from the window; the finger from the screen.
         val at = IntArray(2); window.decorView.getLocationOnScreen(at)
         if (!r.contains(x - at[0], y - at[1])) return false
-        if (v is EditText || v is Switch) return true
+        if (v is EditText) return true
         if (v is ViewGroup) for (i in 0 until v.childCount) if (usesFinger(v.getChildAt(i), x, y)) return true
         return false
     }

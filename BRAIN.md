@@ -54,6 +54,7 @@ All paths start at `app/src/main/java/app/focusguard/phone/`.
 | The adult site list (76,814 names) | `app/src/main/assets/blocklist.txt` |
 | Version number | `app/build.gradle.kts` |
 | Checks that the rules still work | `app/src/test/` |
+| Building and opening the screens on a computer without Android Studio | `linux-only/` |
 
 ## What has access to what
 
@@ -83,6 +84,19 @@ All paths start at `app/src/main/java/app/focusguard/phone/`.
 6. Build: `gradle assembleRelease`. It needs the private `signing` folder. Without it, the new file won't
    install over your app.
 7. Never put the `signing` folder, a password or a key on GitHub or in a chat. This repository is public.
+
+## The signing key, and the "NEW-KEY" install file
+
+A signing key is like a seal. The phone accepts an update only when the seal is the same as before.
+
+- **Original key:** in the `signing` folder of the old app. A file made with it installs over the old app and keeps
+  everything.
+- **New key (27 December 2026):** the file `PMX-Mobile-Blocker-2.6-NEW-KEY.apk` uses it, because the original
+  folder couldn't be found. It can't install over the old app. The old app has to be removed first, when no
+  lock is running, and the lists and permissions are set up again.
+- After that, every later update needs the new key. If it is lost, the same thing happens again.
+- In the NEW-KEY file, "Unlock code from support" only says that codes aren't available. Codes need a secret
+  from the original folder. The other ways out don't need it.
 
 ## Still a test version
 
