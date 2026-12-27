@@ -1,11 +1,9 @@
 package app.focusguard.phone
 
-import android.app.admin.DevicePolicyManager
-import android.app.job.JobScheduler
 import android.content.Context
 import app.focusguard.phone.core.Lock
 
-/** 2.1: the lock ends by itself, blocklist deletes after 24 hours, and the Developer Reset. */
+/** 2.1: the lock ends by itself, blocklist deletes after 24 hours. */
 object Ending {
     /** Lock over: filter off, owner rules off (owner mode itself stays). */
     fun end(ctx: Context) {
@@ -33,14 +31,4 @@ object Ending {
         return false
     }
 
-    /** Developer Reset: everything off, like a fresh install (owner mode and uninstall lock too). */
-    fun resetAll(ctx: Context) {
-        end(ctx)
-        Owner.release(ctx)
-        GuardAccessibility.turnOff()
-        try { ctx.getSystemService(DevicePolicyManager::class.java).removeActiveAdmin(AdminReceiver.component(ctx)) } catch (e: Exception) { }
-        try { ctx.getSystemService(JobScheduler::class.java).cancelAll() } catch (e: Exception) { }
-        ctx.getSharedPreferences("fg", Context.MODE_PRIVATE).edit().clear().commit()
-        Notes.cancel(ctx, Notes.ID_ENDED)
-    }
 }

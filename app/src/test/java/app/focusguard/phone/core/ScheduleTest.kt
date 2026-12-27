@@ -55,6 +55,21 @@ class ScheduleTest {
         assertTrue(Schedule.DEFAULT_SITES.contains("youtube.com"))
     }
 
+    @Test fun youTubeAppIsCoveredOnlyInsideTheWindow() {
+        val s = lock(schedules = listOf("17:00-19:00"))
+        assertTrue(Schedule.blocksApp(s, Schedule.YOUTUBE_APP, 18 * 60))
+        assertFalse(Schedule.blocksApp(s, Schedule.YOUTUBE_APP, 19 * 60))
+        assertFalse(Schedule.blocksApp(s, "com.whatsapp", 18 * 60))
+        assertFalse(Schedule.blocksApp(s, "com.google.android.apps.youtube.creator", 18 * 60))   // YouTube Studio
+        assertFalse(Schedule.blocksApp(s, null, 18 * 60))
+    }
+
+    @Test fun youTubeAppIsFreeWithoutAWindowOrWhenYouTubeIsNotScheduled() {
+        assertTrue(Schedule.appsOf(lock()).isEmpty())
+        assertTrue(Schedule.appsOf(lock(listOf("17:00-19:00"), listOf("vimeo.com"))).isEmpty())
+        assertEquals(setOf(Schedule.YOUTUBE_APP), Schedule.appsOf(lock(listOf("17:00-19:00"), listOf("vimeo.com", "m.youtube.com"))))
+    }
+
     @Test fun lockAddsWindowsAndSitesOnlyAndCapsThem() {
         val r = Lock.apply(lock(), Change(addSchedules = listOf("17:00-19:00", "bad", "17:00-19:00"),
             addScheduleSites = listOf("vimeo.com")), now)

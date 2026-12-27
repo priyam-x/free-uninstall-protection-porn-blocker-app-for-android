@@ -80,6 +80,24 @@ class LockTest {
         assertEquals(0, Lock.apply(dateLock(), Change(delayMinutes = 72 * 60), now).state.delayMinutes)
     }
 
+    /** 2.6: the 24-hour request on a date lock. */
+    @Test fun dateLockEndsByRequestAfter24Hours() {
+        val lock = Lock.newDateLock(now, 365 * 1440, Level.STANDARD, emptyList(), emptyList())!!
+        assertFalse(Lock.removalAllowed(lock, now + 48 * H))                 // never asked
+        val asked = Lock.startDelay(lock, now).state
+        assertEquals(now + 24 * H, Lock.readyAt(asked))
+        assertFalse(Lock.removalAllowed(asked, now + 24 * H - 1))
+        assertFalse(Lock.removalAllowed(asked, null))                        // no internet time
+        assertTrue(Lock.removalAllowed(asked, now + 24 * H))
+        assertTrue(Lock.removalAllowed(asked, now + 48 * H - 1))
+        assertFalse(Lock.removalAllowed(asked, now + 48 * H))                // not confirmed in time
+        assertTrue(Lock.removalAllowed(asked, now + 365 * D))                // the date still ends it
+        assertFalse(Lock.removalAllowed(Lock.cancelDelay(asked).state, now + 25 * H))
+        assertEquals(0L, Lock.clearExpired(asked, now + 48 * H).pendingStartUtc)
+        assertEquals(asked, StateText.parse(StateText.write(asked)))         // survives a restart
+        assertTrue(Lock.removalMessage(asked, now + H).startsWith("Still waiting"))
+    }
+
     @Test fun delayStatusSteps() {
         val s = Lock.newDelayLock(24 * 60, Level.STANDARD, emptyList(), emptyList())!!.copy(pendingStartUtc = now)
         assertEquals(DelayStatus.NONE, Lock.delayStatus(s.copy(pendingStartUtc = 0), now))
@@ -122,6 +140,6 @@ class LockTest {
         assertEquals(started, Lock.clearExpired(started, now + 47 * H))
         assertEquals(0L, Lock.clearExpired(started, now + 48 * H).pendingStartUtc)
         val date = dateLock()
-        assertEquals(0L, Lock.startDelay(date, now).state.pendingStartUtc)                  // date mode: ignored
+        assertEquals(now, Lock.startDelay(date, now).state.pendingStartUtc)                 // 2.6: date locks can ask too
     }
 }

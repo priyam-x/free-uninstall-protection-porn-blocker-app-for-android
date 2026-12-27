@@ -57,6 +57,8 @@ object Lock {
     /** Any lock or wait: 1 minute to 1 year. */
     const val MAX_MINUTES = MAX_DAYS * 24 * 60
     const val CONFIRM_HOURS = 24
+    /** 2.6 (his choice): any date lock can be asked to end; that takes this long. */
+    const val EXIT_WAIT_MINUTES = 24 * 60
     /** Removing anything from the blocklist during a lock waits this long. */
     const val REMOVE_WAIT_HOURS = 24
     /** The only lock lengths on the screen (2.1, his choice): minutes and label. */
@@ -153,7 +155,7 @@ object Lock {
     }
 
     fun delayStatus(s: LockState, now: Long): DelayStatus {
-        if (s.delayMinutes <= 0 || s.pendingStartUtc == 0L) return DelayStatus.NONE
+        if (s.pendingStartUtc == 0L) return DelayStatus.NONE
         val ready = readyAt(s)
         return when {
             now < ready -> DelayStatus.WAITING
@@ -162,21 +164,24 @@ object Lock {
         }
     }
 
+    /** How long turning it off takes: the lock's own delay, or 24 hours for a date lock. */
+    fun waitMinutes(s: LockState): Int = if (s.delayMinutes > 0) s.delayMinutes else EXIT_WAIT_MINUTES
+
     /** When the wait ends (0 if no wait is running). */
-    fun readyAt(s: LockState): Long = if (s.pendingStartUtc == 0L) 0 else s.pendingStartUtc + s.delayMinutes * MINUTE
+    fun readyAt(s: LockState): Long = if (s.pendingStartUtc == 0L) 0 else s.pendingStartUtc + waitMinutes(s) * MINUTE
 
     /** net = internet time, or null when offline. Never the phone clock. */
     fun removalAllowed(s: LockState, net: Long?): Boolean {
-        if (net == null || net < s.unlockUtc) return false
-        if (s.delayMinutes <= 0) return true
+        if (net == null) return false
+        if (s.delayMinutes <= 0 && net >= s.unlockUtc) return true
         return delayStatus(s, net) == DelayStatus.READY
     }
 
     fun removalMessage(s: LockState, net: Long?, fmt: (Long) -> String = ::formatUtc): String {
         if (net == null) return "Couldn't check the real time. Connect to the internet and try again."
-        if (net < s.unlockUtc) return "Still locked until ${fmt(s.unlockUtc)}."
+        if (s.delayMinutes <= 0 && net >= s.unlockUtc) return ""
         return when (delayStatus(s, net)) {
-            DelayStatus.NONE -> if (s.delayMinutes > 0) "Start the turn-off wait first." else ""
+            DelayStatus.NONE -> if (s.delayMinutes > 0) "Start the turn-off wait first." else "Still locked until ${fmt(s.unlockUtc)}."
             DelayStatus.WAITING -> "Still waiting: ${formatLeft(readyAt(s) - net)} left."
             DelayStatus.EXPIRED -> "That request ran out. Ask again to start a new wait."
             DelayStatus.READY -> ""
@@ -184,7 +189,6 @@ object Lock {
     }
 
     fun startDelay(s: LockState, net: Long?, fmt: (Long) -> String = ::formatUtc): LockResult {
-        if (s.delayMinutes <= 0) return LockResult(s, emptyList())
         if (net == null) return LockResult(s, listOf("Connect to the internet to start the wait."))
         if (s.pendingStartUtc != 0L && delayStatus(s, net) != DelayStatus.EXPIRED)
             return LockResult(s, listOf("A turn-off wait is already running."))

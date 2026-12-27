@@ -54,17 +54,21 @@
 - Unlock code, Feedback, setup checklist, app picker + search, words erased,
   home screen not covered / other apps can be uninstalled.
 
+## Built in 2.5 and 2.6 (27 Dec 2026), NOT tested on his phone yet
+- Schedule: YouTube (site and app) or other sites at set times, during a lock.
+- Swipe left/right between tabs. "Unlock code from support" is in Feedback.
+- Reset button removed. Two ways out instead (he chose both): ask and wait 24 hours, or type
+  150 mixed characters.
+
 ## Waiting
-- Next update (his request 24 Dec): remove the Reset button (Developer box).
-- Swipe left/right to go to the next tab (Blocking / Blocklist / Settings).
-- Move "Unlock code from support" off the lock card, into the Feedback section.
-  Ask: also turn off TestReset.ON (updates end the lock) at the same time?
-- Donation "Buy me a coffee" at the very bottom of Settings: UPI, Rs 1 ready to send.
-  Open questions: fixed Rs 1 or amount choices (1/10/50/own)? His UPI ID (will be public)?
-  He will answer later.
+- Ask: turn off TestReset.ON (updates end the lock)?
 
 ## Later (after the core works and is tested on other phones)
 - 3 protection levels: Normal, Hard, Extreme.
+- Donation button (UPI) at the bottom of Settings: his decision 27 Dec 2026, keep it out until the
+  app works fully and goes to other people. Then ask: his UPI ID (will be public) and the amounts.
+- Shared keywords with the PC app (PMX Desktop Blocker): a keyword added on one also appears on the
+  other, maybe through a file in his Google Drive. Only after both apps work.
 - Final cleanup before Google Play: turn off the test reset, remove the Reset button.
   Also remove or replace the UPI donation button (Play's payment rule: Play Billing only).
 

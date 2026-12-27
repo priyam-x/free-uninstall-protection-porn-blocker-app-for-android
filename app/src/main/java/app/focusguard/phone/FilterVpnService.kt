@@ -180,9 +180,10 @@ class FilterVpnService : VpnService() {
     private fun scheduledNow(name: String): Boolean {
         val windows = scheduleWindows
         if (windows.isEmpty() || !scheduleSet.matches(name)) return false
-        val now = java.time.LocalTime.now()
-        return Schedule.activeAt(windows, now.hour * 60 + now.minute)
+        return Schedule.activeAt(windows, phoneMinutes())
     }
+
+    private fun phoneMinutes(): Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
 
     private fun handle(buf: ByteArray, n: Int) {
         val p = Packets.parseUdp(buf, n) ?: return               // public DNS servers, TCP: dropped
@@ -243,13 +244,17 @@ class FilterVpnService : VpnService() {
                 since = now - 2_000      // overlap: some events are logged late
                 if (now - lastShown < 700) continue
                 val phone = Ui.phone(this, alwaysOn, lockdown)
-                val cover = Protect.shouldCover(current, currentCls, store.lock(),
+                val lockNow = store.lock()
+                val cover = Protect.shouldCover(current, currentCls, lockNow,
                     Trusted.now(), phone)
-                if (cover || rules.shouldBlock(current, apps)) {
+                // The YouTube app during a scheduled time (2.6), also when it was already open.
+                val timed = !cover && lockNow != null && Schedule.blocksApp(lockNow, current, phoneMinutes())
+                if (cover || timed || rules.shouldBlock(current, apps)) {
                     lastShown = now
                     try {
                         startActivity(Intent(this, BlockedActivity::class.java)
                             .putExtra(BlockedActivity.EXTRA_PAGE, cover)
+                            .putExtra(BlockedActivity.EXTRA_TIMED, timed)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
                     } catch (ex: Exception) { }
                 }

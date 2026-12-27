@@ -1,4 +1,4 @@
-Priyamx Blocker (FocusGuard) for Android 2.0 - blocks adult sites, bad words and chosen apps
+Priyamx Blocker (FocusGuard) for Android 2.6 - blocks adult sites, bad words and chosen apps
 ============================================================
 
 For Android 10 or newer (made for the realme P4x). Free. No account.
@@ -18,11 +18,7 @@ INSTALL
 
 START
 -----
-1. Choose how to lock:
-   Type a number and pick minutes, hours or days: any time from 1 minute to 365 days.
-   - "Until a date": locked for that time.
-   - "Time delay": to turn it off you must ask, wait that time,
-     then confirm within 24 hours.
+1. Choose how long to lock: 24 hours, 30, 90 or 365 days.
 2. Choose the level:
    - Standard: adult sites.
    - Strict: also proxy sites and mixed sites, and safe search.
@@ -40,7 +36,7 @@ If a switch is grey and won't turn on: Settings > Apps > FocusGuard > the three 
 THE SCREEN
 ----------
 Three tabs at the bottom: Blocking (your lock and switches), Blocklist (sites, words,
-apps), Settings (guide, owner mode, test info, version).
+apps), Settings (owner mode, version, feedback, test info). Swipe left or right to change the tab.
 
 AFTER START: TURN ON EVERY SWITCH UNDER "PROTECTION"
 ---------------------------------------------
@@ -75,6 +71,8 @@ WHAT IT DOES
 - Public DNS servers (Google 8.8.8.8, Cloudflare 1.1.1.1 and others) are cut off, so
   apps can't go around the filter.
 - Blocked apps: when one opens, a "This app is blocked" screen covers it.
+- Schedule: block YouTube (site and app) or other sites only at times you choose, like
+  17:00-19:00. It uses the phone's clock and works only during a lock.
 - Blocked words: adult words (more in Strict) and your own words. If one is in a
   browser's address bar or typed in any search box, the page closes and FocusGuard's
   screen shows. Whole words only ("Sussex" is fine).
@@ -87,19 +85,22 @@ WHAT IT DOES
 
 MAKING IT STRONGER
 ------------------
-You can add more time (minutes, hours or days), make the wait longer, switch to Strict, add sites and add apps. You can never make it
-shorter or weaker, and you can't unblock a site or an app.
+You can add more time, switch to Strict, and add sites, words, apps and scheduled times. Removing a
+site, word or app takes 24 hours. A scheduled time can't be removed during a lock.
 
 
 TURNING IT OFF
 --------------
-- Date lock: after the date, tap "Remove FocusGuard".
-- Time delay: tap "Turn off...", wait, then tap "Turn off now" within 24 hours.
-  You can cancel the wait. If you don't confirm in time, the request ends.
-- Both check the real time on the internet. Changing the phone's clock does not help.
+- When the time is over, the lock turns off by itself.
+- Earlier, way 1: tap "Ask to turn off", wait 24 hours, then tap "Turn off now" within the next
+  24 hours. You can cancel the wait. If you don't confirm in time, the request ends.
+  It checks the real time on the internet. Changing the phone's clock does not help.
+- Earlier, way 2: tap "Type 150 characters to turn off". Ten lines of 15 mixed characters, typed
+  by hand (pasting doesn't work). A wrong line is typed again. It works without internet.
+- Unlock code from support: Settings > App > Feedback (only during a lock).
 - Friend PIN (if you set one): "Turn off early with friend's PIN". 5 wrong tries: wait
   1 hour.
-- Then Android shows the uninstall prompt.
+- The app stays. To remove it: Settings > App > Uninstall app, when no lock is on.
 
 
 TEST VERSION
@@ -110,7 +111,7 @@ The final version will not do this.
 
 HONEST LIMITS (read this)
 -------------------------
-WITH owner mode: the only way out is a factory reset (it erases the whole phone).
+WITH owner mode: the ways out are the ones under "Turning it off", or a factory reset (it erases the whole phone).
 Nothing is unbreakable: a factory reset from the recovery menu always works.
 
 WITHOUT owner mode it is a speed bump, not a prison:

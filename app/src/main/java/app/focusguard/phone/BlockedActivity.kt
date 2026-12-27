@@ -21,6 +21,7 @@ class BlockedActivity : Activity() {
         fun px(v: Int) = (v * dp).toInt()
         val page = intent.getBooleanExtra(EXTRA_PAGE, false)
         val word = intent.getBooleanExtra(EXTRA_WORD, false)
+        val timed = intent.getBooleanExtra(EXTRA_TIMED, false)
         val social = intent.getStringExtra(EXTRA_SOCIAL)
 
         val screen = LinearLayout(this).apply {
@@ -34,7 +35,7 @@ class BlockedActivity : Activity() {
             setImageResource(R.drawable.ic_launcher_fg)
         }, LinearLayout.LayoutParams(px(170), px(170)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         middle.addView(TextView(this).apply {
-            text = if (social != null) "Sorry, $social is blocked." else if (page) "Sorry, this page is blocked." else if (word) "Sorry, this is blocked." else "Sorry, this app is blocked."
+            text = if (social != null) "Sorry, $social is blocked." else if (page) "Sorry, this page is blocked." else if (word) "Sorry, this is blocked." else if (timed) "Sorry, this app is blocked right now." else "Sorry, this app is blocked."
             textSize = 26f; setTextColor(Theme.TEXT); gravity = Gravity.CENTER
             setPadding(0, px(24), 0, px(6))
         })
@@ -56,6 +57,7 @@ class BlockedActivity : Activity() {
             text = when {
                 social != null -> "You chose to block $social.\nThe rest of the app still works."
                 page -> "Uninstall protection is on.\nAll Priyamx Blocker settings are protected until the lock ends."
+                timed -> "This is a time you chose to block it.\nIt opens again when that time ends."
                 word -> "A blocked word was found.\nYou chose this for a reason."
                 else -> "This app is on your blocked list.\nYou chose this for a reason."
             }
@@ -126,7 +128,7 @@ class BlockedActivity : Activity() {
         recreate()
     }
 
-    companion object { const val EXTRA_PAGE = "page"; const val EXTRA_WORD = "word"; const val EXTRA_SOCIAL = "social" }
+    companion object { const val EXTRA_PAGE = "page"; const val EXTRA_WORD = "word"; const val EXTRA_SOCIAL = "social"; const val EXTRA_TIMED = "timed" }
 
     @Deprecated("Back goes home, not back to the blocked page.")
     override fun onBackPressed() = goHome()

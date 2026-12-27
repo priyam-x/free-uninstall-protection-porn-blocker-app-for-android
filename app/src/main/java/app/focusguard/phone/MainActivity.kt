@@ -17,9 +17,13 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -36,7 +40,9 @@ import app.focusguard.phone.core.Level
 import app.focusguard.phone.core.Lock
 import app.focusguard.phone.core.LockState
 import app.focusguard.phone.core.Schedule
+import app.focusguard.phone.core.Swipe
 import app.focusguard.phone.core.Texts
+import app.focusguard.phone.core.TypeOut
 import app.focusguard.phone.core.Words
 
 /**
@@ -56,6 +62,11 @@ class MainActivity : Activity() {
     private val pendingSites = ArrayList<String>()
     private val pendingWords = ArrayList<String>()
     private val pendingSocials = ArrayList<String>()
+    /** Setup choices, kept when the screen is drawn again: a swipe must not change them (2.6). */
+    private var pendingPreset = 1
+    private var pendingStrict = false
+    private var pendingSched = ""
+    private var pendingSchedSites = ""
     private var busy = false
     private var askedAdminThisOpen = false
     private var vpnDenied = false
@@ -123,6 +134,50 @@ class MainActivity : Activity() {
             .setNegativeButton("Not now", null).show()
     }
 
+    // ------------------------------------------------------------ swipe between tabs (2.6)
+
+    private var swipeX = 0f
+    private var swipeY = 0f
+    private var swipeOk = false
+
+    /** Swipe left or right for the next tab. Not from a text box or a switch: those use the finger themselves. */
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipeX = e.rawX; swipeY = e.rawY
+                swipeOk = !busy && !usesFinger(window.decorView, e.rawX.toInt(), e.rawY.toInt())
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> swipeOk = false
+            MotionEvent.ACTION_UP -> if (swipeOk) {
+                swipeOk = false
+                val to = Swipe.next(tab, TABS.size, e.rawX - swipeX, e.rawY - swipeY, px(80).toFloat())
+                if (to != tab) {
+                    // The button under the finger must not count this as a tap.
+                    val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    goTab(to)
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(e)
+    }
+
+    private fun usesFinger(v: View, x: Int, y: Int): Boolean {
+        if (v.visibility != View.VISIBLE) return false
+        val r = android.graphics.Rect()
+        if (!v.getGlobalVisibleRect(r)) return false
+        // getGlobalVisibleRect counts from the window; the finger from the screen.
+        val at = IntArray(2); window.decorView.getLocationOnScreen(at)
+        if (!r.contains(x - at[0], y - at[1])) return false
+        if (v is EditText || v is Switch) return true
+        if (v is ViewGroup) for (i in 0 until v.childCount) if (usesFinger(v.getChildAt(i), x, y)) return true
+        return false
+    }
+
+    private fun goTab(i: Int) { tab = i; render(); scroll.scrollTo(0, 0) }
+
     // ------------------------------------------------------------ frame: top bar and tabs
 
     private fun topBar(): View {
@@ -145,14 +200,14 @@ class MainActivity : Activity() {
 
     private fun renderNav() {
         nav.removeAllViews()
-        val names = listOf("Blocking", "Blocklist", "Settings")
+        val names = TABS
         val icons = listOf("▣", "☰", "⚙")
         for (i in names.indices) {
             val on = i == tab
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(0, px(10), 0, px(10))
-                setOnClickListener { tab = i; render(); scroll.scrollTo(0, 0) }
+                setOnClickListener { goTab(i) }
             }
             item.addView(TextView(this).apply {
                 text = icons[i]; textSize = 18f; gravity = Gravity.CENTER
@@ -249,7 +304,7 @@ class MainActivity : Activity() {
     }
 
     /** The four lock lengths (24 hours, 30, 90, 365 days). Returns a getter for the chosen minutes. */
-    private fun presetPicker(first: Int): () -> Int {
+    private fun presetPicker(first: Int, picked: (Int) -> Unit = {}): () -> Int {
         val g = RadioGroup(this)
         val ids = Lock.PRESETS.mapIndexed { i, (_, label) ->
             RadioButton(this).apply {
@@ -258,6 +313,7 @@ class MainActivity : Activity() {
                 g.addView(this); if (i == first) isChecked = true
             }.id
         }
+        g.setOnCheckedChangeListener { _, id -> picked(maxOf(0, ids.indexOf(id))) }
         root.addView(g)
         return { Lock.PRESETS[maxOf(0, ids.indexOf(g.checkedRadioButtonId))].first }
     }
@@ -330,9 +386,19 @@ class MainActivity : Activity() {
 
 Once set up, the app's own settings are protected even without a lock. To remove the app, use Settings > App > Uninstall app in this app (not during a lock).
 
-During a lock you can only make it stronger: more time, Strict, more sites, words and apps. Removing something from the blocklist takes 24 hours. When the time is over, the lock turns off by itself and you can renew it."""
+During a lock you can only make it stronger: more time, Strict, more sites, words and apps. Removing something from the blocklist takes 24 hours. Two ways to turn a lock off early: ask and wait 24 hours, or type 150 mixed characters. When the time is over, the lock turns off by itself and you can renew it."""
 
     private val WHATS_NEW = """What's new
+
+2.6
+- Two ways to turn a lock off early: ask and wait 24 hours, or type 150 mixed characters.
+- The Reset button is gone.
+- Swipe left or right to change the tab.
+- "Unlock code from support" moved to Settings > App > Feedback.
+- The YouTube app is blocked during your scheduled times too, not only the site.
+
+2.5
+- Schedule: block YouTube (or other sites) at the times you choose, during a lock.
 
 2.4
 - New Socials section: block YouTube Shorts, Instagram Reels, Facebook Reels and WhatsApp Status. Only that part is blocked; the rest of the app works. Also in browsers.
@@ -391,6 +457,9 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
     // ------------------------------------------------------------ screen
 
     private fun render() {
+        pendingSchedBox?.let { pendingSched = it.text.toString() }
+        pendingSchedSitesBox?.let { pendingSchedSites = it.text.toString() }
+        pendingSchedBox = null; pendingSchedSitesBox = null
         root = content
         content.removeAllViews()
         renderNav()
@@ -415,9 +484,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         text(big, 24f, bold = true)
         note(sub)
         if (s != null) {
-            if (s.delayMinutes <= 0) renderDateOff(s, store.screenNow()) else renderDelayOff(s, store.screenNow())
+            renderOff(s, store.screenNow())
             if (s.pinHash.isNotEmpty()) button("Turn off early with friend's PIN", main = false) { friendOff() }
-            button("Unlock code from support", main = false) { supportUnlock() }
         }
         root = content
     }
@@ -453,8 +521,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
 
         var minutes: (() -> Int)? = null
         section("Lock for") {
-            minutes = presetPicker(1)
-            note("It can't be turned off before the end. When the time is over, it turns off by itself and you can renew it.")
+            minutes = presetPicker(pendingPreset) { pendingPreset = it }
+            note("To turn it off early: ask and wait 24 hours, or type 150 mixed characters. When the time is over, it turns off by itself and you can renew it.")
         }
 
         var strict: RadioButton? = null
@@ -462,7 +530,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             val lv = RadioGroup(this)
             val std = RadioButton(this).apply { text = "Standard - adult sites"; id = View.generateViewId(); setTextColor(Theme.TEXT) }
             val st = RadioButton(this).apply { text = "Strict - also proxy and mixed sites, safe search"; id = View.generateViewId(); setTextColor(Theme.TEXT) }
-            lv.addView(std); lv.addView(st); std.isChecked = true
+            lv.addView(std); lv.addView(st); (if (pendingStrict) st else std).isChecked = true
+            lv.setOnCheckedChangeListener { _, id -> pendingStrict = id == st.id }
             root.addView(lv)
             strict = st
         }
@@ -490,7 +559,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
                 pinHash = app.focusguard.phone.core.FriendPin.hash(p1) ?: run { say("The PIN must be 6 to 12 digits."); return@button }
             }
             var lock: LockState = Lock.newDateLock(store.screenNow(), minutes!!(), level, pendingSites, pickedApps) ?: return@button
-            val warn = "You will NOT be able to remove Priyamx Blocker, pause it or shorten the lock before ${Ui.date(lock.unlockUtc)}.\n\n" +
+            val warn = "The lock runs until ${Ui.date(lock.unlockUtc)}. Before that there are two ways to turn it off: ask and wait 24 hours, or type 150 mixed characters.\n\n" +
                 "Removing something from your blocklist will take 24 hours.\n\nStart the lock?"
             val sch = Schedule.parseWindows(pendingSchedBox?.text?.toString() ?: "")
             if (sch.invalid.isNotEmpty()) { say("These times can't be used: ${sch.invalid.joinToString(", ")}. Use 24-hour times like 17:00-19:00."); return@button }
@@ -504,7 +573,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
                 .setPositiveButton("Start lock") { _, _ ->
                     store.saveLock(lock)
                     Owner.sync(this, true)
-                    pickedApps.clear(); pendingSites.clear(); pendingWords.clear(); pendingSocials.clear()
+                    clearSetup()
                     render()
                     startFilter()
                 }
@@ -513,10 +582,17 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         }
     }
 
+    /** Forget the setup choices: a lock started. */
+    private fun clearSetup() {
+        pickedApps.clear(); pendingSites.clear(); pendingWords.clear(); pendingSocials.clear()
+        pendingPreset = 1; pendingStrict = false
+        pendingSchedBox = null; pendingSchedSitesBox = null; pendingSched = ""; pendingSchedSites = ""
+    }
+
     private fun renderLocked(s: LockState) {
         val now = store.screenNow()
         if (s.delayMinutes <= 0) lockCard("DATE LOCK", Lock.formatLeft(maxOf(0L, s.unlockUtc - now)) + " left",
-            "Locked until ${Ui.date(s.unlockUtc)}. It can't be removed before.", s)
+            "Locked until ${Ui.date(s.unlockUtc)}.", s)
         else lockCard("TIME DELAY", Texts.duration(s.delayMinutes),
             "Turning it off needs a ${Texts.duration(s.delayMinutes)} wait. " + Texts.headline(s, now), s)
 
@@ -628,10 +704,10 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
 
     private fun scheduleSection(s: LockState?) {
         section("Schedule") {
-            note("Blocks YouTube (or the sites you add) only in these times, for example 17:00-19:00 (phone time). It works only while the lock is on.")
+            note("Blocks YouTube, its app too, or the sites you add, only in these times. Example: 17:00-19:00 (phone time). It works only while the lock is on. You can't remove a time during a lock.")
             if (s == null) {
-                val a = input("17:00-19:00, 21:00-22:00")
-                val b = input("Sites, e.g. youtube.com (blank = YouTube)")
+                val a = input("17:00-19:00, 21:00-22:00", value = pendingSched)
+                val b = input("Sites, e.g. youtube.com (blank = YouTube)", value = pendingSchedSites)
                 root.addView(a, LinearLayout.LayoutParams(MATCH, WRAP))
                 root.addView(b, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(6) })
                 pendingSchedBox = a; pendingSchedSitesBox = b
@@ -817,7 +893,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         section("App") {
             val v = try { packageManager.getPackageInfo(packageName, 0).let { "${it.versionName} - ${it.longVersionCode}" } } catch (e: Exception) { "" }
             settingsRow("↻", "Version $v", "What's new") { say(WHATS_NEW) }
-            settingsRow("✉", "Feedback", "Report a bug, ask for a feature, get help") { feedback() }
+            settingsRow("✉", "Feedback", if (s == null) "Report a bug, ask for a feature, get help" else "Report a bug, get help, unlock code from support") { feedback() }
             settingsRow("✗", "Uninstall app", if (s == null) null else "Locked") {
                 if (s != null) { say("Locked until ${Ui.date(s.unlockUtc)}."); return@settingsRow }
                 // Owner mode and the uninstall lock would refuse the uninstall: give them up first.
@@ -828,17 +904,6 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         }
         // For testing only. This whole box goes before Google Play.
         section("Developer") {
-            settingsRow("⟲", "Reset", "Everything off: lock, blocklist, switches, owner mode") {
-                AlertDialog.Builder(this).setTitle("Reset everything?")
-                    .setMessage("The lock ends now, the blocklist is emptied, every switch goes off and owner mode is removed. The app becomes like new.")
-                    .setPositiveButton("Reset") { _, _ ->
-                        Ending.resetAll(this)
-                        pickedApps.clear(); pendingSites.clear(); pendingWords.clear(); pendingSocials.clear()
-                        tab = 0; render()
-                        say("Done. Everything is reset.")
-                    }
-                    .setNegativeButton("Cancel", null).show()
-            }
             settingsRow("☰", "Test info", "Last pages seen, for checking the lock screens") {
                 val pages = Pages.recent()
                 say(if (pages.isEmpty()) "None yet." else pages.joinToString("\n"))
@@ -848,18 +913,19 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
 
     // ------------------------------------------------------------ turning off
 
-    private fun renderDateOff(s: LockState, now: Long) {
-        val ended = now >= s.unlockUtc
-        button("Turn off", enabled = ended) { tryRemove() }
-        note(if (ended) "Checks the real time on the internet first." else "Only after ${Ui.date(s.unlockUtc)}.")
-    }
-
-    private fun renderDelayOff(s: LockState, now: Long) {
+    /** Inside the lock card: the two ways out (2.6), or "Turn off" once the date has passed. */
+    private fun renderOff(s: LockState, now: Long) {
+        if (s.delayMinutes <= 0 && now >= s.unlockUtc) {
+            button("Turn off") { tryRemove() }
+            note("Checks the real time on the internet first.")
+            return
+        }
+        val wait = Texts.duration(Lock.waitMinutes(s))
         when (Lock.delayStatus(s, now)) {
             DelayStatus.NONE, DelayStatus.EXPIRED -> {
-                button("Turn off...") {
+                button("Ask to turn off ($wait wait)", main = false) {
                     AlertDialog.Builder(this)
-                        .setMessage("Start the ${Texts.duration(s.delayMinutes)} wait? After it, you have 24 hours to turn it off.")
+                        .setMessage("Start the $wait wait? After it, you have 24 hours to turn it off. Everything stays blocked until then, and you can cancel.")
                         .setPositiveButton("Start wait") { _, _ ->
                             background({ NetTime.fetch(store) }) { net ->
                                 val cur = store.lock() ?: return@background
@@ -871,7 +937,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
                 }
             }
             DelayStatus.WAITING -> {
-                note("You can turn it off from ${Ui.date(Lock.readyAt(s))}.")
+                note("You asked to turn it off. You can do it from ${Ui.date(Lock.readyAt(s))}.")
                 button("Cancel request", main = false) {
                     val cur = store.lock() ?: return@button
                     val r = Lock.cancelDelay(cur)
@@ -887,6 +953,62 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
                 }
             }
         }
+        button("Type 150 characters to turn off", main = false) { typeOut() }
+    }
+
+    /**
+     * The typing challenge (2.6): ten lines of 15 mixed characters, one after the other. A wrong
+     * line is typed again; the finished ones count. Works offline. Closing it starts over.
+     */
+    private fun typeOut() {
+        val lines = TypeOut.newText()
+        var at = 0
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(8), px(20), 0) }
+        val head = TextView(this).apply { textSize = 15f; setTextColor(Theme.MUTED) }
+        val show = TextView(this).apply {
+            textSize = 24f; setTextColor(Theme.ORANGE); typeface = Typeface.MONOSPACE
+            setPadding(0, px(8), 0, px(8))
+        }
+        val problem = TextView(this).apply { textSize = 14f; setTextColor(Theme.BAD) }
+        val box = input("Type the line here").apply {
+            textSize = 20f; typeface = Typeface.MONOSPACE
+            // No suggestions, no auto-capitals, no long-press menu.
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            typeface = Typeface.MONOSPACE
+            isLongClickable = false
+        }
+        var last = ""
+        box.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(t: CharSequence?, start: Int, count: Int, after: Int) { }
+            override fun onTextChanged(t: CharSequence?, start: Int, before: Int, count: Int) { }
+            override fun afterTextChanged(t: Editable) {
+                val now = t.toString()
+                if (TypeOut.isPaste(last, now)) {
+                    problem.text = "Type it by hand. Pasting doesn't work."
+                    t.replace(0, t.length, last)       // comes back here with last == now
+                } else last = now
+            }
+        })
+        fun next() {
+            head.text = "Line ${at + 1} of ${lines.size}. Type it exactly: capitals, numbers and signs count."
+            show.text = lines[at]; last = ""; box.setText("")
+        }
+        next()
+        for (v in listOf(head, show, box, problem)) page.addView(v, LinearLayout.LayoutParams(MATCH, WRAP))
+        val d = AlertDialog.Builder(this).setTitle("Type to turn off").setView(ScrollView(this).apply { addView(page) })
+            .setPositiveButton("Next", null).setNegativeButton("Keep my lock", null)
+            .setCancelable(false).create()
+        d.setOnShowListener {
+            // Set here, so a wrong line doesn't close the box.
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val wrong = TypeOut.firstWrong(lines[at], box.text.toString())
+                if (wrong > 0) { problem.text = "Not the same yet. Look at character $wrong."; return@setOnClickListener }
+                problem.text = ""
+                at++
+                if (at < lines.size) next() else { d.dismiss(); if (store.lock() != null) removeNow() }
+            }
+        }
+        d.show()
     }
 
     /** Opens the email app to support, with the subject and text filled in. */
@@ -902,12 +1024,14 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
     private fun versionText(): String =
         try { packageManager.getPackageInfo(packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } } catch (e: Exception) { "" }
 
-    /** 2.3 Feedback: pick a subject, then the email app opens. */
+    /** 2.3 Feedback: pick a subject, then the email app opens. 2.6: the unlock code is here too, during a lock. */
     private fun feedback() {
-        val subjects = arrayOf("Report a bug", "New feature idea", "Feedback / suggestion", "Help with my lock", "Other")
+        val mail = listOf("Report a bug", "New feature idea", "Feedback / suggestion", "Help with my lock", "Other")
+        val subjects = (if (store.lock() != null) mail + UNLOCK_ROW else mail).toTypedArray()
         AlertDialog.Builder(this).setTitle("Choose a subject")
             .setItems(subjects) { _, i ->
-                emailSupport("Priyamx Blocker - ${subjects[i]}",
+                if (subjects[i] == UNLOCK_ROW) supportUnlock()
+                else emailSupport("Priyamx Blocker - ${subjects[i]}",
                     "Write here:\n\n\n---\nApp version ${versionText()}, Android ${Build.VERSION.RELEASE}")
             }
             .setNegativeButton("Cancel", null).show()
@@ -1094,6 +1218,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
 
     companion object {
         private const val SUPPORT_EMAIL = "priyam.official.org@gmail.com"
+        private val TABS = listOf("Blocking", "Blocklist", "Settings")
+        private const val UNLOCK_ROW = "Unlock code from support"
         private const val REQ_VPN = 1
         private const val REQ_ADMIN = 2
     }

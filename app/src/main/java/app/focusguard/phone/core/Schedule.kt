@@ -46,6 +46,18 @@ object Schedule {
         return false
     }
 
+    /** The YouTube app gets its videos from other Google names, so blocking youtube.com can't stop it. */
+    const val YOUTUBE_APP = "com.google.android.youtube"
+
+    /** Apps to cover inside a window (2.6): the YouTube app, when YouTube is a scheduled site. */
+    fun appsOf(s: LockState): Set<String> =
+        if (s.schedules.isNotEmpty() && sitesOf(s).any { it in DEFAULT_SITES || it.endsWith(".youtube.com") }) setOf(YOUTUBE_APP)
+        else emptySet()
+
+    /** True if [pkg] must be covered at minute-of-day [nowMinutes]. */
+    fun blocksApp(s: LockState, pkg: String?, nowMinutes: Int): Boolean =
+        pkg != null && pkg in appsOf(s) && activeAt(s.schedules, nowMinutes)
+
     /** The sites to block in a window: the chosen ones, or YouTube when none were chosen. */
     fun sitesOf(s: LockState): List<String> = if (s.scheduleSites.isEmpty()) DEFAULT_SITES else s.scheduleSites
 }

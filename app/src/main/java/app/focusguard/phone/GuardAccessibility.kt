@@ -10,6 +10,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import app.focusguard.phone.core.LockState
 import app.focusguard.phone.core.Protect
+import app.focusguard.phone.core.Schedule
 import app.focusguard.phone.core.Screen
 import app.focusguard.phone.core.Socials
 import app.focusguard.phone.core.Words
@@ -26,9 +27,6 @@ class GuardAccessibility : AccessibilityService() {
     companion object {
         @Volatile var connected = false
             private set
-        @Volatile private var self: GuardAccessibility? = null
-        /** Developer Reset: turns the Screen guard off. */
-        fun turnOff() { try { self?.disableSelf() } catch (e: Exception) { } }
         private val URL_BARS = setOf("url_bar", "url_field", "mozac_browser_toolbar_url_view", "omnibarTextInput",
             "location_bar_edit_text", "search_box", "address_bar_edit_text", "url", "addressbar_url", "search_src_text")
     }
@@ -44,11 +42,10 @@ class GuardAccessibility : AccessibilityService() {
         super.onServiceConnected()
         store = Store(this)
         connected = true
-        self = this
         Thread { try { Trusted.refresh(store) } catch (e: Exception) { } }.start()
     }
 
-    override fun onDestroy() { connected = false; self = null; super.onDestroy() }
+    override fun onDestroy() { connected = false; super.onDestroy() }
     override fun onInterrupt() { }
 
     private fun currentLock(fresh: Boolean): LockState? {
@@ -95,6 +92,10 @@ class GuardAccessibility : AccessibilityService() {
 
         // Blocked apps: only the ones on the list, only when they are on screen.
         if (pkg in s.apps && Ui.appRules(this).canBlock(pkg)) { cover(false, null); return }
+
+        // The YouTube app during a scheduled time (2.6).
+        val clock = java.time.LocalTime.now()
+        if (Schedule.blocksApp(s, pkg, clock.hour * 60 + clock.minute)) { cover(false, null, timed = true); return }
 
         // Shorts, Reels, Status (2.4): only that screen; going back keeps the rest of the app.
         val chosen = Socials.parse(s.socials)
@@ -196,7 +197,7 @@ class GuardAccessibility : AccessibilityService() {
     }
 
     /** Leave the page and show FocusGuard's screen with one Close button. */
-    private fun cover(page: Boolean, word: String?) {
+    private fun cover(page: Boolean, word: String?, timed: Boolean = false) {
         lastCover = System.currentTimeMillis()
         if (word != null) performGlobalAction(GLOBAL_ACTION_BACK)
         performGlobalAction(GLOBAL_ACTION_HOME)
@@ -204,6 +205,7 @@ class GuardAccessibility : AccessibilityService() {
             startActivity(Intent(this, BlockedActivity::class.java)
                 .putExtra(BlockedActivity.EXTRA_PAGE, page)
                 .putExtra(BlockedActivity.EXTRA_WORD, word != null)
+                .putExtra(BlockedActivity.EXTRA_TIMED, timed)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         } catch (ex: Exception) { }
     }
