@@ -111,7 +111,7 @@ object Lock {
         }
         if (c.strict && st.level != Level.STRICT) {
             st = st.copy(level = Level.STRICT)
-            msg.add("Switched to Strict.")
+            msg.add("Switched to the stronger site filter.")
         }
         val newSites = cleanSites(c.addSites).filter { it !in st.sites }
         if (newSites.isNotEmpty()) {

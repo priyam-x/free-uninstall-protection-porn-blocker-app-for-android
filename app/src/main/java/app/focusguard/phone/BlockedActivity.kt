@@ -115,6 +115,18 @@ class BlockedActivity : Activity() {
     }
 
     private fun goHome() {
+        // Without the Screen guard nothing pressed Back: the status or reel is still open underneath, and
+        // the app would be covered again and again. Start it fresh on its first page instead.
+        val reopen = intent.getStringExtra(EXTRA_REOPEN)
+        if (reopen != null) {
+            try {
+                packageManager.getLaunchIntentForPackage(reopen)?.let {
+                    startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    finish()
+                    return
+                }
+            } catch (e: Exception) { }
+        }
         try {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -128,7 +140,7 @@ class BlockedActivity : Activity() {
         recreate()
     }
 
-    companion object { const val EXTRA_PAGE = "page"; const val EXTRA_WORD = "word"; const val EXTRA_SOCIAL = "social"; const val EXTRA_TIMED = "timed" }
+    companion object { const val EXTRA_PAGE = "page"; const val EXTRA_WORD = "word"; const val EXTRA_SOCIAL = "social"; const val EXTRA_TIMED = "timed"; const val EXTRA_REOPEN = "reopen" }
 
     @Deprecated("Back goes home, not back to the blocked page.")
     override fun onBackPressed() = goHome()

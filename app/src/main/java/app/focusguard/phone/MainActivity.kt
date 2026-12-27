@@ -36,7 +36,11 @@ import app.focusguard.phone.core.AppRules
 import app.focusguard.phone.core.Change
 import app.focusguard.phone.core.DelayStatus
 import app.focusguard.phone.core.Domains
+import app.focusguard.phone.core.DropPhase
+import app.focusguard.phone.core.GuardLevel
 import app.focusguard.phone.core.Level
+import app.focusguard.phone.core.LevelDrop
+import app.focusguard.phone.core.Levels
 import app.focusguard.phone.core.Lock
 import app.focusguard.phone.core.LockState
 import app.focusguard.phone.core.Schedule
@@ -71,6 +75,8 @@ class MainActivity : Activity() {
     private var askedAdminThisOpen = false
     private var vpnDenied = false
     private var pickerOpen = false
+    /** Just switched the Screen guard off; Android may take a moment to say so. */
+    private var leavingGuard = false
 
     private val dp get() = resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).toInt()
@@ -97,6 +103,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // The Screen guard was turned on in Settings: from now on, say so when it goes off.
+        if (Ui.accessibilityOn(this) && !leavingGuard && store.withoutGuard) { store.withoutGuard = false; store.levelDrop = null }
+        if (Ui.accessibilityOn(this)) Notes.cancel(this, Notes.ID_LEVEL)
+        if (!Ui.accessibilityOn(this)) leavingGuard = false
         render()
         Owner.sync(this, store.lock() != null)
         val s = store.lock() ?: return
@@ -117,6 +127,7 @@ class MainActivity : Activity() {
                 val c = Lock.clearExpired(cur, net)
                 if (c != cur) store.saveLock(c)
             }
+            LevelSwitch.check(this, net)
             val ended = Ending.check(this, net)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -380,17 +391,22 @@ class MainActivity : Activity() {
 
     private val GUIDE = """How Priyamx Blocker works
 
-1. First setup: turn on every permission on the Blocking tab, in order. Screen guard LAST.
+1. First setup: choose the level, then turn on every permission on the Blocking tab, in order. On Strict, turn on the Screen guard LAST.
+   Normal: no Accessibility, made for phones where Google Pay or a bank app complains. Weaker.
+   Strict: uses Accessibility and blocks the most.
 2. Blocklist tab: add extra sites, words and apps (optional). 77,000 adult sites and adult words are always blocked.
 3. Blocking tab: choose 24 hours, 30, 90 or 365 days, and the level. Tap Start lock.
 
 Once set up, the app's own settings are protected even without a lock. To remove the app, use Settings > App > Uninstall app in this app (not during a lock).
 
-During a lock you can only make it stronger: more time, Strict, more sites, words and apps. Removing something from the blocklist takes 24 hours. Two ways to turn a lock off early: ask and wait 24 hours, or type 150 mixed characters. When the time is over, the lock turns off by itself and you can renew it."""
+During a lock you can only make it stronger: more time, the stronger site filter, more sites, words and apps. Removing something from the blocklist takes 24 hours. Two ways to turn a lock off early: ask and wait 24 hours, or type 150 mixed characters. When the time is over, the lock turns off by itself and you can renew it."""
 
     private val WHATS_NEW = """What's new
 
 2.6
+- Levels. Normal blocks without Accessibility, for payment apps that complain about it. Strict blocks the most. The Blocking tab shows what each one blocks.
+- "Payment trouble?" button: during a lock, go down to Normal at once for 24 hours, or the hours you set.
+- On Normal, your words are looked for in website names.
 - Two ways to turn a lock off early: ask and wait 24 hours, or type 150 mixed characters.
 - The Reset button is gone.
 - Swipe left or right to change the tab.
@@ -491,7 +507,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
     }
 
     /** The permissions, in the order to give them. Screen guard last: it then protects the others. */
-    private fun setupSteps(): List<Triple<String, Boolean, () -> Unit>> = listOf(
+    private fun setupSteps(): List<Triple<String, Boolean, () -> Unit>> = listOfNotNull(
         Triple("Battery: not limited", batteryOk()) { open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) },
         Triple("Notifications", notificationsOk()) { if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3) },
         Triple("VPN (the site filter)", VpnService.prepare(this) == null) {
@@ -503,14 +519,115 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         },
         Triple("Uninstall lock", adminOn()) { askAdmin() },
-        Triple("Screen guard (turn on LAST)", Ui.accessibilityOn(this)) { turnOnA11y() },
+        if (normalLevel()) null else Triple("Screen guard (turn on LAST)", Ui.accessibilityOn(this)) { turnOnA11y() },
     )
+
+    // ------------------------------------------------------------ levels: Normal and Strict (2.6)
+
+    /** Normal: blocking without Accessibility. True when chosen and the Screen guard is really off. */
+    private fun normalLevel(): Boolean = store.withoutGuard && !(Ui.accessibilityOn(this) && !leavingGuard)
+
+    /** One place for the levels: what each one does, which one is on, and the button to change it. */
+    private fun levelSection(s: LockState?) {
+        section("Level") {
+            val normal = normalLevel()
+            text("Now: " + (if (normal) GuardLevel.NORMAL else GuardLevel.STRICT).label, 20f, bold = true)
+            if (s == null) for (g in GuardLevel.values()) {
+                divider()
+                text(g.label, 17f, bold = true, color = Theme.ORANGE, top = 6)
+                note(g.text())
+            } else button("What each level blocks", main = false) { say(levelsText()) }
+            val drop = store.levelDrop
+            val phase = Levels.phase(drop, store.screenNow(), Levels.RULE)
+            if (drop != null && phase == DropPhase.WAITING) {
+                note("You asked for Normal. It starts ${Ui.date(Levels.changesAt(drop))}.")
+                button("Stay on Strict", main = false) { store.levelDrop = null; render() }
+            } else if (drop != null && phase == DropPhase.NORMAL && Levels.RULE == Levels.Rule.AT_ONCE)
+                note("Normal until ${Ui.date(Levels.changesAt(drop))}. $BY_HAND")
+            else if (s != null && !normal && !Ui.accessibilityOn(this)) {
+                text("The Screen guard is off, so you only have Normal protection now.", 14f, color = Theme.BAD)
+                button("Turn on the Screen guard") { turnOnA11y() }
+            }
+            if (normal) button("Go up to Strict", main = false) { goStrict() }
+            else if (phase != DropPhase.WAITING) button("Payment trouble? Go down to Normal", main = false) { askNormal() }
+            if (s == null) note("The button during a lock: down to Normal at once for the hours you set, then back up. $BY_HAND")
+            if (s == null) button("Hours for going down during a lock: ${store.levelHours}", main = false) { askHours() }
+        }
+    }
+
+    private fun levelsText(): String = GuardLevel.values().joinToString("\n\n") { it.label.uppercase() + "\n" + it.text() }
+
+    private fun goStrict() {
+        AlertDialog.Builder(this).setTitle("Go up to Strict?").setMessage(GuardLevel.STRICT.text())
+            .setPositiveButton("Go up") { _, _ -> upToStrict() }
+            .setNegativeButton("Stay on Normal", null).show()
+    }
+
+    private fun upToStrict() { store.withoutGuard = false; store.levelDrop = null; render(); turnOnA11y() }
+
+    /** His own hours, set before a lock. */
+    private fun askHours() {
+        val box = input("1 to ${Levels.MAX_HOURS}", number = true, value = store.levelHours.toString())
+        ask("Hours for going down to Normal", box, "Save") {
+            val v = Levels.toHours(box.text.toString())
+            if (v == null) say("Type a number from 1 to ${Levels.MAX_HOURS}.") else { store.levelHours = v; render() }
+        }
+    }
+
+    /** Without a lock: at once, no end. During a lock: by the rule in core/Levels. */
+    private fun askNormal() {
+        val locked = store.lock() != null
+        val h = Texts.duration(store.levelHours * 60)
+        val how = if (!locked) "It changes at once and stays on Normal until you go up."
+            else when (Levels.RULE) {
+                Levels.Rule.AT_ONCE -> "It changes at once, for $h. The lock itself keeps running.\n\n$BY_HAND"
+                Levels.Rule.AFTER_WAIT -> "It changes after $h. Until then you stay on Strict, and you can cancel."
+            }
+        AlertDialog.Builder(this).setTitle("Go down to Normal?").setMessage(how + "\n\n" + GuardLevel.NORMAL.text())
+            .setPositiveButton("Go down") { _, _ -> if (locked) dropDuringLock() else goNormal() }
+            .setNegativeButton("Stay on Strict", null).show()
+    }
+
+    private fun dropDuringLock() {
+        background({ NetTime.fetch(store) }) { net ->
+            if (store.lock() == null) return@background
+            if (net == null) { say("Connect to the internet and try again."); return@background }
+            val at = Levels.RULE == Levels.Rule.AT_ONCE
+            // Down at once: only count the hours when it really went down.
+            if (at && !goNormal()) return@background
+            store.levelDrop = LevelDrop(net, store.levelHours)
+            render()
+        }
+    }
+
+    /** Turns the Screen guard off. False when he has to do it in Settings first. */
+    private fun goNormal(): Boolean {
+        val was = Ui.accessibilityOn(this)
+        if (was && !GuardAccessibility.turnOff()) {
+            say("Turn off Priyamx Blocker here, then come back and tap the button again.")
+            open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return false
+        }
+        leavingGuard = was
+        store.withoutGuard = true
+        // These can't work on Normal: don't show them as on.
+        pendingSocials.removeAll(app.focusguard.phone.core.Social.values().filter { !it.withoutGuard }.map { it.key })
+        render()
+        say("You are on Normal. Accessibility is off for Priyamx Blocker.")
+        return true
+    }
+
+    private fun needStrict(what: String) {
+        AlertDialog.Builder(this).setMessage("$what needs the Strict level (Accessibility). Google Pay may complain while it is on.")
+            .setPositiveButton("Go up to Strict") { _, _ -> upToStrict() }
+            .setNegativeButton("Not now", null).show()
+    }
 
     private fun renderSetup() {
         val steps = setupSteps()
         val done = steps.count { it.second }
         if (done < steps.size) {
             lockCard("FIRST SETUP", "$done of ${steps.size} done", "Turn on every permission, in this order. Tap a row to turn it on.", null)
+            levelSection(null)
             section("Permissions") {
                 for ((label, on, fix) in steps) row(label, if (on) "On" else "Off - tap to turn on", on, null, fix)
             }
@@ -519,6 +636,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         }
         lockCard("NOT LOCKED", "Set up your lock", "Blocks adult sites in every app and browser on this phone.", null)
 
+        levelSection(null)
+
         var minutes: (() -> Int)? = null
         section("Lock for") {
             minutes = presetPicker(pendingPreset) { pendingPreset = it }
@@ -526,10 +645,10 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         }
 
         var strict: RadioButton? = null
-        section("Level") {
+        section("Site filter") {
             val lv = RadioGroup(this)
             val std = RadioButton(this).apply { text = "Standard - adult sites"; id = View.generateViewId(); setTextColor(Theme.TEXT) }
-            val st = RadioButton(this).apply { text = "Strict - also proxy and mixed sites, safe search"; id = View.generateViewId(); setTextColor(Theme.TEXT) }
+            val st = RadioButton(this).apply { text = "Stronger - also proxy and mixed sites, safe search"; id = View.generateViewId(); setTextColor(Theme.TEXT) }
             lv.addView(std); lv.addView(st); (if (pendingStrict) st else std).isChecked = true
             lv.setOnCheckedChangeListener { _, id -> pendingStrict = id == st.id }
             root.addView(lv)
@@ -596,6 +715,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
         else lockCard("TIME DELAY", Texts.duration(s.delayMinutes),
             "Turning it off needs a ${Texts.duration(s.delayMinutes)} wait. " + Texts.headline(s, now), s)
 
+        levelSection(s)
+
         section("Content blocking") {
             row("Block adult content", "77,000 sites + filter servers", FilterVpnService.running,
                 "Every website name any app looks up is checked. Adult sites get a fake answer, so they don't open.") {
@@ -603,14 +724,16 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             }
             if (store.lastUpstreamProblem > System.currentTimeMillis() - 5 * 60_000)
                 note("The filter server didn't answer a few minutes ago. Some sites may not open.")
-            row("Strict level", "Proxy and mixed sites, safe search", s.level == Level.STRICT,
-                "Strict also blocks proxy sites, mixed sites, and turns on safe search. You can switch it on, never off.") {
-                AlertDialog.Builder(this).setMessage("Switch to Strict? You can't switch back during the lock.")
-                    .setPositiveButton("Strict") { _, _ -> applyChange(Change(strict = true)) }
+            row("Stronger site filter", "Proxy and mixed sites, safe search", s.level == Level.STRICT,
+                "Also blocks proxy sites, mixed sites, and turns on safe search. You can switch it on, never off.") {
+                AlertDialog.Builder(this).setMessage("Turn on the stronger site filter? You can't switch back during the lock.")
+                    .setPositiveButton("Turn on") { _, _ -> applyChange(Change(strict = true)) }
                     .setNegativeButton("Cancel", null).show()
             }
             val a11y = Ui.accessibilityOn(this)
-            row("Block adult words", "In address bars and search boxes" + if (s.words.isEmpty()) "" else " + ${s.words.size} of yours", a11y,
+            if (normalLevel()) row("Block adult words", "Normal level: in website names only", FilterVpnService.running,
+                "On Normal, a site is blocked when its name has one of your words, like best-casino.in for \"casino\". Words you type or search need the Strict level.") { needStrict("Blocking words") }
+            else row("Block adult words", "In address bars and search boxes" + if (s.words.isEmpty()) "" else " + ${s.words.size} of yours", a11y,
                 "Words are checked in a browser's address bar and in what you type. Needs the Screen guard switch.") { turnOnA11y() }
         }
 
@@ -628,7 +751,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             row("Owner mode (no Safe Mode)", if (owner) "On - only a factory reset removes it" else "Off - needs a computer once", owner,
                 "Strongest lock. Blocks Safe Mode, uninstall, force stop, USB debugging and clone apps. Only a factory reset removes it.") { say(OWNER_HOW) }
             val a11y = Ui.accessibilityOn(this)
-            row("Screen guard (Accessibility)", if (a11y) "On" else "Off - turn on LAST", a11y,
+            if (!normalLevel()) row("Screen guard (Accessibility)", if (a11y) "On" else "Off - turn on LAST", a11y,
                 "Covers every page that could turn the app off with a \"Sorry\" screen. Also needed for words.") { turnOnA11y() }
             val alwaysOn = vpnAlwaysOn()
             row("Always-on VPN", if (alwaysOn) "On" else "Off - tap to open", alwaysOn,
@@ -675,9 +798,15 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
      */
     private fun socialsSection(s: LockState?) {
         section("Socials") {
-            note("Blocks only that part. The rest of the app (videos, chats, posts) still works. Also in browsers. Needs the Screen guard.")
+            val light = normalLevel()
+            note(if (light) "On Normal, only WhatsApp Status and Facebook Reels can be blocked, when they open full screen in the app. For the others, go up to Strict or block the whole app in Blocklist > Apps."
+                 else "Blocks only that part. The rest of the app (videos, chats, posts) still works. Also in browsers. Needs the Screen guard.")
             for (so in app.focusguard.phone.core.Social.values()) {
                 val on = so.key in (s?.socials ?: pendingSocials)
+                if (light && !so.withoutGuard) {
+                    row("Block " + so.label, "Needs the Strict level", false) { needStrict("Blocking ${so.label}") }
+                    continue
+                }
                 if (s == null) {
                     // A free switch: no redraw, so the chosen lock time and PIN stay.
                     divider()
@@ -770,6 +899,7 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
             1 -> "Built-in adult words are always blocked. Add your own (3+ letters, a-z and 0-9)."
             else -> "Blocked apps are covered the moment they open."
         })
+        if (listTab == 1 && normalLevel()) note("You are on Normal: words are looked for in website names only, not in what you type.")
         if (s != null) note("During a lock, tap \u2715 to remove an item. It stays blocked for 24 hours first, so a moment of temptation can't remove it.")
 
         button(when (listTab) { 0 -> "+  Add site"; 1 -> "+  Add word"; else -> "+  Add apps" }) { addToList(s) }
@@ -1219,6 +1349,8 @@ After this, while a lock is on: no Safe Mode, no uninstall, no force stop, no US
     companion object {
         private const val SUPPORT_EMAIL = "priyam.official.org@gmail.com"
         private val TABS = listOf("Blocking", "Blocklist", "Settings")
+        /** True for every phone, also in owner mode. */
+        private const val BY_HAND = "Android doesn't let an app turn Accessibility on by itself. When the hours are over, the app reminds you, and you turn the Screen guard on by hand."
         private const val UNLOCK_ROW = "Unlock code from support"
         private const val REQ_VPN = 1
         private const val REQ_ADMIN = 2

@@ -60,11 +60,16 @@
 - Reset button removed. Two ways out instead (he chose both): ask and wait 24 hours, or type
   150 mixed characters.
 
+- Levels (his request 27 Dec): Normal without Accessibility (Google Pay complains about it), Strict with
+  it, each with its list on the screen, and a button to go down at once for the hours he sets (24).
+  His rule: if Normal turns out weak or easy to get around, go back to the Accessibility way.
+
 ## Waiting
+- Ask: what is Difficult? Suggestion: Strict + owner mode + no going down during a lock.
+- Ask: a limit on the go-down button (it works at once, so it can be used to get round Strict)?
 - Ask: turn off TestReset.ON (updates end the lock)?
 
 ## Later (after the core works and is tested on other phones)
-- 3 protection levels: Normal, Hard, Extreme.
 - Donation button (UPI) at the bottom of Settings: his decision 27 Dec 2026, keep it out until the
   app works fully and goes to other people. Then ask: his UPI ID (will be public) and the amounts.
 - Shared keywords with the PC app (PMX Desktop Blocker): a keyword added on one also appears on the

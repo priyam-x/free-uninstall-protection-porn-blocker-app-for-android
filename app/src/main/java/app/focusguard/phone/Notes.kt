@@ -14,6 +14,7 @@ object Notes {
     const val ID_ADMIN = 3
     const val ID_DNS = 4
     const val ID_ENDED = 5
+    const val ID_LEVEL = 6
     private const val CH_ON = "on"
     private const val CH_ALERT = "alert"
 

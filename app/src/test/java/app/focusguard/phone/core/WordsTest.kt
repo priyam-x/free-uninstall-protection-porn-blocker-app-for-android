@@ -6,6 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WordsTest {
+    @Test fun wordsInSiteNames() {
+        val w = listOf("casino", "app", "hot girls")
+        assertEquals("casino", Words.inSiteName("casino.com", w))
+        assertEquals("casino", Words.inSiteName("www.best-casino.in", w))
+        assertEquals("hot girls", Words.inSiteName("hot-girls.example.com", w))
+        assertNull(Words.inSiteName("bestcasino.com", w))        // not a whole word
+        assertNull(Words.inSiteName("priyamx.app", w))           // the ending doesn't count
+        assertNull(Words.inSiteName("whatsapp.net", w))
+        assertNull(Words.inSiteName("casino", w))
+    }
+
     private val w = Words.forLevel(Level.STRICT, listOf("my word"))
 
     @Test fun ownWordRules() {

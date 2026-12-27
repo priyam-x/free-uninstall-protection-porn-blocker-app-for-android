@@ -19,9 +19,11 @@ INSTALL
 START
 -----
 1. Choose how long to lock: 24 hours, 30, 90 or 365 days.
-2. Choose the level:
-   - Standard: adult sites.
-   - Strict: also proxy sites and mixed sites, and safe search.
+2. Choose the level (Blocking tab). The app lists what each one blocks and doesn't block.
+   - Normal: no Accessibility, for phones where Google Pay or a bank app complains about it. Weaker.
+   - Strict: with the Screen guard (Accessibility). Blocks the most.
+   Then choose the site filter: Standard (adult sites) or Stronger (also proxy sites and mixed
+   sites, and safe search).
 3. Optional: type extra sites and extra words, and choose apps to block.
    Optional: a friend types a secret PIN. With it, your friend can turn it off early.
 4. Tap "Start lock" and read the warning.
@@ -73,7 +75,11 @@ WHAT IT DOES
 - Blocked apps: when one opens, a "This app is blocked" screen covers it.
 - Schedule: block YouTube (site and app) or other sites only at times you choose, like
   17:00-19:00. It uses the phone's clock and works only during a lock.
-- Blocked words: adult words (more in Strict) and your own words. If one is in a
+- Payment trouble during a lock: on Strict, tap "Payment trouble? Go down to Normal". It changes
+  at once for 24 hours (or the hours you set before the lock). Then the app reminds you to turn the
+  Screen guard on again. Android doesn't let an app do that by itself, not even in owner mode.
+- Blocked words on Normal: only website names are checked, not what you type.
+- Blocked words on Strict: adult words (more with the stronger site filter) and your own words. If one is in a
   browser's address bar or typed in any search box, the page closes and FocusGuard's
   screen shows. Whole words only ("Sussex" is fine).
 - Settings, the phone app, the home screen and emergency apps can never be blocked.
@@ -85,7 +91,7 @@ WHAT IT DOES
 
 MAKING IT STRONGER
 ------------------
-You can add more time, switch to Strict, and add sites, words, apps and scheduled times. Removing a
+You can add more time, turn on the stronger site filter, go up to Strict, and add sites, words, apps and scheduled times. Removing a
 site, word or app takes 24 hours. A scheduled time can't be removed during a lock.
 
 
@@ -113,6 +119,9 @@ HONEST LIMITS (read this)
 -------------------------
 WITH owner mode: the ways out are the ones under "Turning it off", or a factory reset (it erases the whole phone).
 Nothing is unbreakable: a factory reset from the recovery menu always works.
+
+ON NORMAL it is easier to get around: turning off Usage access, Display over other apps or the VPN in
+Settings is not always covered. Shorts, Instagram Reels and typed words are not blocked.
 
 WITHOUT owner mode it is a speed bump, not a prison:
 - Safe Mode (hold the power-off button) turns FocusGuard and its lock screens off. In

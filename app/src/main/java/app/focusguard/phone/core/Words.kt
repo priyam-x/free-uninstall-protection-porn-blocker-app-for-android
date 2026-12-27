@@ -44,6 +44,13 @@ object Words {
     /** "Hot-Girls | Site" -> " hot girls site ", so "Sussex" never matches "sex". */
     fun key(text: String): String = " " + text.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() + " "
 
+    /**
+     * A blocked word in a website's name (2.6, Normal level): "best-casino.in" for "casino". Whole words
+     * only, so "bestcasino.com" isn't found. The ending (.com, .in) doesn't count.
+     */
+    fun inSiteName(name: String, words: List<String>): String? =
+        if (!name.contains('.')) null else find(name.substringBeforeLast('.'), words)
+
     fun find(text: String?, words: List<String>): String? {
         if (text.isNullOrEmpty()) return null
         val k = key(text)

@@ -24,7 +24,9 @@ import app.focusguard.phone.core.Packets
 import app.focusguard.phone.core.Protect
 import app.focusguard.phone.core.Resolvers
 import app.focusguard.phone.core.Schedule
+import app.focusguard.phone.core.Socials
 import app.focusguard.phone.core.UdpPacket
+import app.focusguard.phone.core.Words
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.ArrayBlockingQueue
@@ -74,6 +76,7 @@ class FilterVpnService : VpnService() {
     @Volatile private var scheduleWindows: List<String> = emptyList()
     @Volatile private var scheduleSet = DomainSet()
     @Volatile private var level = Level.STANDARD
+    @Volatile private var words: List<String> = emptyList()
     @Volatile private var apps: Set<String> = emptySet()
     @Volatile private var stopping = false
     private var reader: Thread? = null
@@ -129,6 +132,7 @@ class FilterVpnService : VpnService() {
         scheduleWindows = s.schedules
         scheduleSet = DomainSet().also { it.addAll(Schedule.sitesOf(s)) }
         level = s.level
+        words = Words.forLevel(s.level, s.words)
         apps = s.apps.toSet()
     }
 
@@ -183,6 +187,9 @@ class FilterVpnService : VpnService() {
         return Schedule.activeAt(windows, phoneMinutes())
     }
 
+    /** Normal level: the screen can't be read, so blocked words are looked for in website names (2.6). */
+    private fun wordInName(name: String): Boolean = !GuardAccessibility.connected && Words.inSiteName(name, words) != null
+
     private fun phoneMinutes(): Int = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
 
     private fun handle(buf: ByteArray, n: Int) {
@@ -191,7 +198,7 @@ class FilterVpnService : VpnService() {
         if (!(p.dst.contentEquals(DNS4_BYTES) || p.dst.contentEquals(DNS6_BYTES))) return
         val q = Dns.parseQuery(p.payload) ?: return
         if (q.name == CANARY) { send(p, Dns.servfail(p.payload, q)); return }
-        if (blocked.matches(q.name) || scheduledNow(q.name)) { send(p, Dns.blockedReply(p.payload, q)); return }
+        if (blocked.matches(q.name) || scheduledNow(q.name) || wordInName(q.name)) { send(p, Dns.blockedReply(p.payload, q)); return }
         val lvl = level
         val queued = System.nanoTime()
         pool.execute {
@@ -249,12 +256,17 @@ class FilterVpnService : VpnService() {
                     Trusted.now(), phone)
                 // The YouTube app during a scheduled time (2.6), also when it was already open.
                 val timed = !cover && lockNow != null && Schedule.blocksApp(lockNow, current, phoneMinutes())
-                if (cover || timed || rules.shouldBlock(current, apps)) {
+                // Status and Facebook Reels without the Screen guard (2.6). With it, it sees more and goes first.
+                val social = if (cover || timed || GuardAccessibility.connected) null
+                    else Socials.byPageName(current, currentCls, Socials.parse(lockNow?.socials ?: emptyList()))
+                if (cover || timed || social != null || rules.shouldBlock(current, apps)) {
                     lastShown = now
                     try {
                         startActivity(Intent(this, BlockedActivity::class.java)
                             .putExtra(BlockedActivity.EXTRA_PAGE, cover)
                             .putExtra(BlockedActivity.EXTRA_TIMED, timed)
+                            .putExtra(BlockedActivity.EXTRA_SOCIAL, social?.label)
+                            .putExtra(BlockedActivity.EXTRA_REOPEN, if (social != null) current else null)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
                     } catch (ex: Exception) { }
                 }
@@ -276,6 +288,7 @@ class FilterVpnService : VpnService() {
                 }
                 // Internet time for the cover screens: at start, then every 6 hours.
                 Trusted.refresh(store)
+                LevelSwitch.check(this, Trusted.now())
                 if (Ui.privateDnsChanged(this)) Notes.alert(this, Notes.ID_DNS, "Private DNS is changed",
                     "It lets sites skip the filter. Tap to fix it.")
                 else Notes.cancel(this, Notes.ID_DNS)

@@ -28,6 +28,7 @@ class Store(context: Context) {
 
     fun clearLock() = synchronized(LOCK) {
         main.delete(); backup.delete()
+        levelDrop = null
         prefs.edit().remove(KEY_OFFSET).apply()
     }
 
@@ -56,6 +57,30 @@ class Store(context: Context) {
         get() = prefs.getLong(KEY_UPSTREAM, 0L)
         set(v) { prefs.edit().putLong(KEY_UPSTREAM, v).apply() }
 
+    /**
+     * The level (2.6, his request). True = Normal: blocks without Accessibility, because Google Pay
+     * complains about it. Weaker. False = Strict: the Screen guard (Accessibility) too.
+     */
+    var withoutGuard: Boolean
+        get() = prefs.getBoolean(KEY_WITHOUT_GUARD, true)
+        set(v) { prefs.edit().putBoolean(KEY_WITHOUT_GUARD, v).apply() }
+
+    /** The hours for going down a level during a lock: his own setting. */
+    var levelHours: Int
+        get() = prefs.getInt(KEY_LEVEL_HOURS, app.focusguard.phone.core.Levels.DEFAULT_HOURS)
+        set(v) { prefs.edit().putInt(KEY_LEVEL_HOURS, v).apply() }
+
+    /** A running request to go down a level, or null. */
+    var levelDrop: app.focusguard.phone.core.LevelDrop?
+        get() = prefs.getLong(KEY_DROP_START, 0L).takeIf { it > 0 }
+            ?.let { app.focusguard.phone.core.LevelDrop(it, prefs.getInt(KEY_DROP_HOURS, app.focusguard.phone.core.Levels.DEFAULT_HOURS)) }
+        set(v) {
+            val e = prefs.edit()
+            if (v == null) e.remove(KEY_DROP_START).remove(KEY_DROP_HOURS)
+            else e.putLong(KEY_DROP_START, v.startUtc).putInt(KEY_DROP_HOURS, v.hours)
+            e.apply()
+        }
+
     private val listFile = File(dir, "blocklist.txt")
 
     /** The downloaded list if it's good, else the list that came with the app. */
@@ -73,6 +98,10 @@ class Store(context: Context) {
     companion object {
         private val LOCK = Any()
         private const val KEY_OFFSET = "clockOffsetMs"
+        private const val KEY_WITHOUT_GUARD = "withoutGuard"
+        private const val KEY_LEVEL_HOURS = "levelHours"
+        private const val KEY_DROP_START = "dropStart"
+        private const val KEY_DROP_HOURS = "dropHours"
         private const val KEY_LIST = "lastListUpdate"
         private const val KEY_UPSTREAM = "lastUpstreamProblem"
     }

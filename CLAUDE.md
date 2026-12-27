@@ -136,7 +136,7 @@ windows. Add-only, like every other list. Lock file keys: `schedules=`, `schedul
 files have none and still load). Phone-clock time: a user who changes the clock can move a window.
 Note: `TestReset.ON` is still true, so installing 2.5 ends a running lock (his test setting).
 
-2.6 (versionCode 15): two ways out of any lock (his choice 27 Dec 2026: "both"): `Lock.startDelay` now
+2.6 (versionCode 16): two ways out of any lock (his choice 27 Dec 2026: "both"): `Lock.startDelay` now
 works on date locks too (`EXIT_WAIT_MINUTES`, 24 h by internet time, then 24 h to confirm), and
 `core/TypeOut` (10 lines of 15 random characters, a wrong line is retyped, no paste, works offline).
 They replace the Reset button and the old "no early exit" rule: the app must never lock him out.
@@ -144,6 +144,14 @@ Any new lock feature must keep both working. Swipe between tabs (`core/Swipe`,
 `MainActivity.dispatchTouchEvent`; not from text boxes or switches). The setup choices survive a tab
 change. Unlock code moved into Feedback (only listed during a lock). Schedule also covers the YouTube
 app (`Schedule.blocksApp`): the app doesn't use youtube.com names, so DNS alone missed it. YouTube
-Studio's app is not covered. `TestReset.ON` is still true. Type-checked against Android 15 classes and
-139 JVM tests pass; no APK built (no SDK, no signing/), never run on a phone.
+Studio's app is not covered. `TestReset.ON` is still true.
+Levels (`core/Levels`, `LevelSwitch`, `MainActivity.levelSection`): Normal = `Store.withoutGuard`, no
+Accessibility; the watcher in `FilterVpnService` then does apps, the schedule and `Socials.byPageName`
+(page names from Usage access, `Social.withoutGuard`), DNS also looks for blocked words in site names
+(`Words.inSiteName`), and `BlockedActivity.EXTRA_REOPEN` restarts the app fresh, because nothing can press
+Back. Strict = the Screen guard as before. `Levels.RULE` = AT_ONCE: `LevelDrop` lasts `Store.levelHours`
+by internet time, then a reminder; no app can turn Accessibility on (device owner neither). A lowered
+level never ends the lock. "Strict" for the site filter (`Level.STRICT`) is now called "Stronger site
+filter" on screen. Never hide from or trick payment apps. Type-checked against Android 15 classes and
+146 JVM tests pass; no APK built (no SDK, no signing/), never run on a phone.
 Plain-English guide for the owner: `BRAIN.md`. Keep it up to date with every change.

@@ -34,6 +34,16 @@ class SocialsTest {
     @Test fun whatsappChatsStayOpen() =
         assertNull(Socials.onScreen("com.whatsapp", "com.whatsapp.Conversation", listOf("conversation_text"), listOf("Chats"), all))
 
+    @Test fun withoutTheScreenGuardOnlyPagesOfTheirOwnAreFound() {
+        assertEquals(Social.WA_STATUS, Socials.byPageName("com.whatsapp", "com.whatsapp.status.playback.StatusPlaybackActivity", all))
+        assertEquals(Social.FB_REELS, Socials.byPageName("com.facebook.katana", "com.facebook.FbShortsViewerActivity", all))
+        assertNull(Socials.byPageName("com.whatsapp", "com.whatsapp.HomeActivity", all))
+        assertNull(Socials.byPageName("com.whatsapp", "com.whatsapp.status.playback.StatusPlaybackActivity", setOf(Social.YT_SHORTS)))
+        assertNull(Socials.byPageName("com.instagram.android", "com.instagram.mainactivity.InstagramMainActivity", all))
+        assertNull(Socials.byPageName(null, null, all))
+        assertEquals(setOf(Social.FB_REELS, Social.WA_STATUS), all.filter { it.withoutGuard }.toSet())
+    }
+
     @Test fun browserAddresses() {
         assertEquals(Social.YT_SHORTS, Socials.inUrl("m.youtube.com/shorts/abc123", all))
         assertEquals(Social.IG_REELS, Socials.inUrl("https://www.instagram.com/reels/", all))

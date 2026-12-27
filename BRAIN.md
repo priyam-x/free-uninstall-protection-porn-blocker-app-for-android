@@ -8,6 +8,18 @@ want to change, and say what you want. Version 2.6, 27 December 2026.
 It blocks adult sites, your own sites, words and apps, and short videos on an Android phone. You start
 a lock for 24 hours, 30, 90 or 365 days. During a lock you can add blocks, but not quietly remove them.
 
+## The levels
+
+- **Normal:** no Accessibility, because Google Pay and bank apps may complain about it. It blocks sites,
+  whole apps, scheduled times, WhatsApp Status and Facebook Reels (when they open full screen). It can't
+  block YouTube Shorts, Instagram Reels or typed words, and some Settings pages stay open, so it is
+  easier to get around.
+- **Strict:** the Screen guard (Accessibility) too. Everything works.
+- **The "Payment trouble?" button:** during a lock, Strict goes down to Normal at once for 24 hours, or
+  the hours set before the lock. Then the app reminds you. You turn Accessibility on by hand, because
+  Android doesn't let an app do it.
+- A third level, Difficult, is not decided yet.
+
 ## The ways out (never remove these)
 
 1. The time ends: the lock turns off by itself.
@@ -33,6 +45,8 @@ All paths start at `app/src/main/java/app/focusguard/phone/`.
 | The schedule: times, YouTube site and app | `core/Schedule.kt` |
 | Shorts, Reels and WhatsApp Status | `core/Socials.kt` |
 | Blocked words | `core/Words.kt` |
+| The levels: what the screen says, hours, the button's rule | `core/Levels.kt` |
+| Going down and up between levels | `LevelSwitch.kt`, and `levelSection` in `MainActivity.kt` |
 | Swipe between tabs | `core/Swipe.kt` |
 | Which Settings pages are covered | `core/Protect.kt` |
 | Owner mode limits | `core/OwnerRules.kt`, `Owner.kt` |
@@ -45,7 +59,7 @@ All paths start at `app/src/main/java/app/focusguard/phone/`.
 
 - **VPN:** sees website names only, not pages. It is a filter on the phone. Names that are not blocked
   are asked at CleanBrowsing, or Cloudflare for Families if that doesn't answer.
-- **Accessibility (Screen guard):** reads the screen to find blocked words, short videos and pages that
+- **Accessibility (Screen guard, Strict level only):** reads the screen to find blocked words, short videos and pages that
   would turn the app off. Nothing it reads leaves the phone.
 - **Usage access:** sees which app is open. **Display over other apps:** shows the "Sorry" screen.
 - **Device admin (Uninstall lock):** makes Android refuse to uninstall the app.
@@ -62,11 +76,13 @@ All paths start at `app/src/main/java/app/focusguard/phone/`.
 
 1. Keep both ways out (24-hour request and typing) working.
 2. Make the version number (`versionCode`) higher every time.
-3. Never change the app ID `app.priyamx.blocker`. It would become a different app.
-4. Run the tests: `gradle testDebugUnitTest`.
-5. Build: `gradle assembleRelease`. It needs the private `signing` folder. Without it, the new file won't
+3. If you change what a level can do, change its list in `core/Levels.kt` too. The app shows that list.
+   Never hide the app from payment apps or trick their check.
+4. Never change the app ID `app.priyamx.blocker`. It would become a different app.
+5. Run the tests: `gradle testDebugUnitTest`.
+6. Build: `gradle assembleRelease`. It needs the private `signing` folder. Without it, the new file won't
    install over your app.
-6. Never put the `signing` folder, a password or a key on GitHub or in a chat. This repository is public.
+7. Never put the `signing` folder, a password or a key on GitHub or in a chat. This repository is public.
 
 ## Still a test version
 

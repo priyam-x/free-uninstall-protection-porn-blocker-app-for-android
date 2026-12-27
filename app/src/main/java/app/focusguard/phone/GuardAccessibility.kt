@@ -27,6 +27,9 @@ class GuardAccessibility : AccessibilityService() {
     companion object {
         @Volatile var connected = false
             private set
+        @Volatile private var self: GuardAccessibility? = null
+        /** The app's own switch to the way without Accessibility. False when it couldn't be turned off here. */
+        fun turnOff(): Boolean = try { self?.let { it.disableSelf(); true } ?: false } catch (e: Exception) { false }
         private val URL_BARS = setOf("url_bar", "url_field", "mozac_browser_toolbar_url_view", "omnibarTextInput",
             "location_bar_edit_text", "search_box", "address_bar_edit_text", "url", "addressbar_url", "search_src_text")
     }
@@ -42,10 +45,11 @@ class GuardAccessibility : AccessibilityService() {
         super.onServiceConnected()
         store = Store(this)
         connected = true
+        self = this
         Thread { try { Trusted.refresh(store) } catch (e: Exception) { } }.start()
     }
 
-    override fun onDestroy() { connected = false; super.onDestroy() }
+    override fun onDestroy() { connected = false; self = null; super.onDestroy() }
     override fun onInterrupt() { }
 
     private fun currentLock(fresh: Boolean): LockState? {

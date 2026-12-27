@@ -17,6 +17,11 @@ enum class Social(
     val tab: String?,
     /** Web addresses (parts, lower case). */
     val urls: List<String>,
+    /**
+     * Blocked without the Screen guard too (2.6)? Usage access only gives the name of the page that
+     * opened: enough when the app opens it as a page of its own, not when it is a part of a bigger page.
+     */
+    val withoutGuard: Boolean = false,
 ) {
     YT_SHORTS("yt", "YouTube Shorts", setOf("com.google.android.youtube"),
         listOf("reel_player_page_container", "reel_recycler", "reel_watch_player", "reel_player_*"),
@@ -26,10 +31,10 @@ enum class Social(
         listOf("ClipsViewer"), "Reels", listOf("instagram.com/reel")),
     FB_REELS("fb", "Facebook Reels", setOf("com.facebook.katana", "com.facebook.lite"),
         emptyList(),   // Facebook hides its view ids: activity name and tab only.
-        listOf("ReelsActivity", "FbShortsViewerActivity"), "Reels", listOf("facebook.com/reel", "fb.watch/reel")),
+        listOf("ReelsActivity", "FbShortsViewerActivity"), "Reels", listOf("facebook.com/reel", "fb.watch/reel"), withoutGuard = true),
     WA_STATUS("wa", "WhatsApp Status", setOf("com.whatsapp", "com.whatsapp.w4b"),
         listOf("status_playback_*"),
-        listOf("StatusPlayback"), null, emptyList());
+        listOf("StatusPlayback"), null, emptyList(), withoutGuard = true);
 
     companion object {
         fun byKey(k: String): Social? = values().firstOrNull { it.key == k }
@@ -53,6 +58,10 @@ object Socials {
         }
         return null
     }
+
+    /** The same, without the Screen guard: only the app and page names are known (Usage access). */
+    fun byPageName(pkg: String?, className: String?, chosen: Set<Social>): Social? =
+        if (pkg == null || className == null) null else onScreen(pkg, className, emptyList(), emptyList(), chosen)
 
     private fun idMatch(pattern: String, id: String): Boolean =
         if (pattern.endsWith("*")) id.startsWith(pattern.dropLast(1)) else id == pattern
